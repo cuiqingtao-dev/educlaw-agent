@@ -1183,6 +1183,66 @@
   .zx-tile .t-ico{background:linear-gradient(160deg,#e8f1fb,#f1ecfb);color:#4a86b8}
   html[data-theme="dark"] .zx-tile{border-color:rgba(91,155,213,.28)}
   html[data-theme="dark"] .zx-tile .t-ico{background:linear-gradient(160deg,#26313f,#2b2440);color:#9dc6e8}
+
+  /* ================= 首页：最近任务 / 空状态 ================= */
+  .recent{margin:-14px 0 26px;display:flex;flex-direction:column;gap:8px}
+  .recent[hidden]{display:none}
+  .recent-label{font-size:11px;color:#a49dae;letter-spacing:.4px;padding-left:2px}
+  .recent-list{display:flex;flex-direction:column;gap:6px}
+  .recent-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;cursor:pointer;
+    background:rgba(255,255,255,.72);border:1px solid rgba(64,44,86,.07);border-radius:12px;
+    padding:9px 12px;font-family:inherit;transition:.18s ease}
+  .recent-item:hover{background:#fff;border-color:rgba(123,99,184,.28);transform:translateY(-1px);
+    box-shadow:0 14px 24px -20px rgba(74,44,98,.7)}
+  .recent-item .ri-t{flex:1;min-width:0;font-size:12.5px;color:#3a3444;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .recent-item .ri-s{font-size:10.5px;color:#a89fb0;flex:0 0 auto}
+  .recent-item .ri-ico{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:0 0 auto;
+    background:linear-gradient(160deg,#efe7fb,#f8eef4);color:#7a5fc0}
+  .recent-item .ri-ico svg{width:12px;height:12px}
+  html[data-theme="dark"] .recent-item{background:rgba(38,33,51,.72);border-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .recent-item:hover{background:#262133;border-color:rgba(160,138,206,.4)}
+  html[data-theme="dark"] .recent-item .ri-t{color:#e7e2f0}
+  html[data-theme="dark"] .recent-item .ri-s{color:#8f87a0}
+  html[data-theme="dark"] .recent-item .ri-ico{background:linear-gradient(160deg,#332a48,#2b2440);color:#bda9ee}
+  html[data-theme="dark"] .recent-label{color:#8f87a0}
+
+  /* 抽屉里的空状态 */
+  .pn-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;
+    padding:26px 16px;border:1px dashed rgba(123,99,184,.24);border-radius:14px;background:rgba(255,255,255,.5)}
+  .pn-empty .pe-ico{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;
+    background:linear-gradient(160deg,#efe7fb,#f8eef4);color:#8b73c9}
+  .pn-empty .pe-ico svg{width:19px;height:19px}
+  .pn-empty b{font-size:12.5px;color:#3a3444}
+  .pn-empty span{font-size:11px;color:#a099a8;line-height:1.7;max-width:230px}
+  html[data-theme="dark"] .pn-empty{background:rgba(255,255,255,.03);border-color:rgba(160,138,206,.28)}
+  html[data-theme="dark"] .pn-empty .pe-ico{background:linear-gradient(160deg,#332a48,#2b2440);color:#bda9ee}
+  html[data-theme="dark"] .pn-empty b{color:#eae6f3}
+  html[data-theme="dark"] .pn-empty span{color:#9a92ab}
+  .pn-addline{display:flex;gap:6px;align-items:center;margin:0 0 4px}
+  .pn-addline input{font-family:inherit;font-size:12px;color:#2f2a38;background:#fff;
+    border:1px solid rgba(64,44,86,.12);border-radius:9px;padding:7px 9px;outline:0;min-width:0}
+  .pn-addline input#schedTime{width:94px;flex:0 0 auto;padding-right:4px}
+  .pn-addline input#schedTitle{flex:1}
+  .pn-addline input:focus{border-color:rgba(123,99,184,.55);box-shadow:0 0 0 3px rgba(139,115,201,.14)}
+  .pn-addline .pn-btn{padding:7px 11px;white-space:nowrap}
+  html[data-theme="dark"] .pn-addline input{background:#262133;border-color:rgba(255,255,255,.1);color:#ece8f4}
+  html[data-theme="dark"] .pn-addline input::placeholder{color:#7d7489}
+  .pn-row .row-del{border:0;background:transparent;color:#bdb6c6;cursor:pointer;font-size:15px;
+    line-height:1;padding:2px 4px;border-radius:7px;flex:0 0 auto}
+  .pn-row .row-del:hover{background:rgba(200,90,110,.1);color:#c05a6b}
+  .kpi .kv small{color:#a89fb0}
+  /* 输入框右侧的拍照按钮 */
+  .cam{width:28px;height:28px;position:relative}
+  .cam svg{width:16px;height:16px}
+  /* 首页胶囊里的「思维导图」用蓝色系，和「先说话再出图」区分开 */
+  .chip-mind{background:linear-gradient(160deg,#eef5fd,#f4eefd);border-color:rgba(91,155,213,.3);color:#3f6f9e}
+  .chip-mind svg{color:#4a86b8}
+  .chip-mind:hover{background:linear-gradient(160deg,#e6f0fc,#eee7fb);color:#2f5b85}
+  html[data-theme="dark"] .chip-mind{background:linear-gradient(160deg,#26313f,#2b2440);
+    border-color:rgba(91,155,213,.32);color:#9dc6e8}
+  html[data-theme="dark"] .chip-mind svg{color:#7fb2dd}
+  html[data-theme="dark"] .chip-mind:hover{background:linear-gradient(160deg,#2d3a4b,#332a48);color:#c2def6}
 </style>
 </head>
 <body>
@@ -1585,6 +1645,12 @@
             </div>
           </div>
 
+          <button type="button" class="ghost-btn cam" id="camBtn" title="拍照传题" aria-label="拍照传题">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.2"/>
+            </svg>
+          </button>
+
           <button type="button" class="ghost-btn mic" id="micBtn" title="语音输入" aria-label="语音输入">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>
@@ -1615,6 +1681,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.4"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>
         课件大纲
       </button>
+      <button type="button" class="chip chip-mind" id="chipMind" data-mind="1" title="给个知识点，直接生成思维导图">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>
+        思维导图
+      </button>
+    </div>
+
+    <!-- 最近任务（有历史才出现，第一次进来是空的） -->
+    <div class="recent" id="recentTasks" hidden>
+      <span class="recent-label">最近任务</span>
+      <div class="recent-list" id="recentList"></div>
     </div>
 
     <section class="cases">
@@ -1777,6 +1853,15 @@
 
   /* 快捷胶囊 */
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
+    if (chip.hasAttribute('data-mind')) {
+      /* 思维导图胶囊：直接开导图工作台，不占用输入框 */
+      chip.addEventListener('click', function () {
+        if (window.__ecZX && typeof window.__ecZX.open === 'function') { window.__ecZX.open('mind'); return; }
+        if (window.__ecFeature && typeof window.__ecFeature.open === 'function') { window.__ecFeature.open('mindmap'); return; }
+        say('导图功能还没加载好，刷新页面再试');
+      });
+      return;
+    }
     chip.addEventListener('click', function () {
       task.value = chip.getAttribute('data-task') || chip.textContent.trim();
       sync();
@@ -1820,6 +1905,10 @@
   document.getElementById('plusBtn').addEventListener('click', function () {
     if (window.__ecZX && typeof window.__ecZX.open === 'function') { window.__ecZX.open('image'); return; }
     say('演示页面：这里可以上传课件、试卷或图片');
+  });
+  document.getElementById('camBtn').addEventListener('click', function () {
+    if (window.__ecZX && typeof window.__ecZX.open === 'function') { window.__ecZX.open('image'); return; }
+    say('拍照传题还没加载好，刷新页面再试');
   });
   document.getElementById('micBtn').addEventListener('click', function () { say('演示页面：语音输入尚未接入'); });
   document.getElementById('moreLink').addEventListener('click', function (e) { e.preventDefault(); say('演示页面：更多教育案例'); });
@@ -3237,17 +3326,66 @@
     col.classList.remove('chatting');
     var t = document.getElementById('task');
     if (t) setTimeout(function () { t.focus(); }, 60);
+    refreshRecent();
   }
 
   function newChat() {
-    if (state.streaming) stop();
+    if (state.streaming) { try { stop(); } catch (e) {} }
     state.convId = '';
     state.messages = [];
     try { localStorage.removeItem('educlaw.conv'); } catch (e) {}
     scroll.innerHTML = '';
+    closeMenu();
     titleEl.textContent = '新会话';
+    if (task) {
+      task.value = '';
+      if (window.__ecSyncComposer) window.__ecSyncComposer();
+    }
     exitChat();
-    say('已新建会话');
+    refreshRecent();
+    say('已开始新任务');
+    setTimeout(function () { if (task) task.focus(); }, 90);
+  }
+
+  /* ---------- 首页「最近任务」：有历史才出现 ---------- */
+  var ICON_DOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h7.5L19 9v11.5H6z"/><path d="M13 3.5V9h5.5"/></svg>';
+  function relTimeStr(src) {
+    var s = String(src || '').trim().replace(' ', 'T');
+    if (!s) return '';
+    /* 后端存的是「UTC 但没写时区」的时间，补个 Z 再解析，否则会差 8 小时 */
+    if (!/(?:z|[+-]\d{2}:?\d{2})$/i.test(s)) s += 'Z';
+    var t = Date.parse(s);
+    if (!t) return '';
+    var d = Date.now() - t;
+    if (d < 0) d = 0;
+    if (d < 60000) return '刚刚';
+    if (d < 3600000) return Math.round(d / 60000) + ' 分钟前';
+    if (d < 86400000) return Math.round(d / 3600000) + ' 小时前';
+    if (d < 7 * 86400000) return Math.round(d / 86400000) + ' 天前';
+    var dt = new Date(t);
+    return (dt.getMonth() + 1) + '-' + dt.getDate();
+  }
+  function refreshRecent() {
+    var box = document.getElementById('recentTasks');
+    var list = document.getElementById('recentList');
+    if (!box || !list) return;
+    if (!window.EC || window.EC.offline) { box.hidden = true; return; }
+    window.EC.get('/conversations').then(function (r) {
+      var items = ((r.ok && r.data.items) || []).filter(function (it) {
+        return it && it.id && String(it.title || '').trim() && String(it.id).indexOf('feat_') !== 0;
+      }).slice(0, 4);
+      if (!items.length) { box.hidden = true; list.innerHTML = ''; return; }
+      list.innerHTML = items.map(function (it) {
+        return '<button type="button" class="recent-item" data-conv="' + esc(it.id) + '">' +
+          '<span class="ri-ico">' + ICON_DOC + '</span>' +
+          '<span class="ri-t">' + esc(String(it.title || '').slice(0, 30)) + '</span>' +
+          '<span class="ri-s">' + esc(relTimeStr(it.updated_at)) + '</span></button>';
+      }).join('');
+      [].forEach.call(list.querySelectorAll('[data-conv]'), function (b) {
+        b.addEventListener('click', function () { loadConversation(b.getAttribute('data-conv')); });
+      });
+      box.hidden = false;
+    }).catch(function () {});
   }
 
   /* ---------- 请求模型 ---------- */
@@ -3631,18 +3769,18 @@
       if (!items.length) { menu.innerHTML = '<div class="empty">还没有历史会话</div>'; return; }
       menu.innerHTML = items.map(function (it) {
         return '<button type="button" data-conv="' + esc(it.id) + '">' + esc(it.title || '未命名会话') +
-          ' <span style="color:#b3adba">· ' + esc(String(it.updated_at || '').slice(5, 16)) + '</span></button>';
+          ' <span style="color:#b3adba">· ' + esc(relTimeStr(it.updated_at)) + '</span></button>';
       }).join('');
       [].forEach.call(menu.querySelectorAll('[data-conv]'), function (b) {
         b.addEventListener('click', function () { loadConversation(b.getAttribute('data-conv')); });
       });
     });
   }
-  function loadConversation(id) {
+  function loadConversation(id, silent) {
     closeMenu();
-    if (state.streaming) stop();
-    window.EC.get('/conversations?id=' + encodeURIComponent(id)).then(function (r) {
-      if (!r.ok) { say('读取会话失败'); return; }
+    if (state.streaming) { try { stop(); } catch (e) {} }
+    return window.EC.get('/conversations?id=' + encodeURIComponent(id)).then(function (r) {
+      if (!r.ok) { if (!silent) say('读取会话失败'); return; }
       state.convId = id;
       try { localStorage.setItem('educlaw.conv', id); } catch (e) {}
       state.messages = (r.data.messages || []).map(function (m) { return { role: m.role, content: m.content }; });
@@ -3651,10 +3789,23 @@
         if (m.role === 'user') addMsg('user', m.content);
         else finishBot(addMsg('bot'), m.content);
       });
-      titleEl.textContent = (r.data.conversation && r.data.conversation.title) || '历史会话';
+      titleEl.textContent = (r.data.conversation && r.data.conversation.title) || (silent ? '上次的任务' : '历史会话');
       enterChat();
-      say('已载入历史会话');
-    });
+      setTimeout(scrollBottom, 80);
+      say(silent ? '已恢复上次的任务，接着输入就行' : '已载入历史会话');
+    }, function () { if (!silent) say('读取会话失败'); });
+  }
+
+  /* 重新进入页面时自动回到最新那个任务（桌面端体验） */
+  var triedRestore = false;
+  function restoreLast(force) {
+    if (triedRestore && !force) return;
+    triedRestore = true;
+    if (!state.convId) return;
+    if (!window.EC || window.EC.offline) return;
+    var u = (typeof window.__ecUser === 'function') ? window.__ecUser() : null;
+    if (!u) return;
+    loadConversation(state.convId, true);
   }
 
   /* ---------- 事件绑定 ---------- */
@@ -3684,6 +3835,8 @@
 
   window.__ecAsk = ask;
   window.__ecNewChat = newChat;
+  window.__ecRestore = function () { return restoreLast(true); };
+  window.__ecRecent = refreshRecent;
   window.__ecChatStatus = refreshStatus;
   window.__ecChatReady = function () { return state.ready; };
 
@@ -3694,6 +3847,8 @@
     if (document.getElementById('appView') && !document.getElementById('appView').hidden) {
       polled = true;
       refreshStatus();
+      refreshRecent();
+      setTimeout(restoreLast, 240);
     } else {
       setTimeout(maybeProbe, 800);
     }
@@ -3741,6 +3896,67 @@
     camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg>'
   };
   function ic(name) { return '<span class="r-ic">' + (ICON[name] || ICON.doc) + '</span>'; }
+
+  /* ---------- 本地数据仓：日程 / 通知 / 成果，初始全空，只有操作过才有内容 ---------- */
+  var LSKEY = { notice: 'educlaw.notices', sched: 'educlaw.schedule', done: 'educlaw.done' };
+  function esc2(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function lsGet(k, dft) {
+    try {
+      var v = JSON.parse(localStorage.getItem(LSKEY[k]) || 'null');
+      return v == null ? dft : v;
+    } catch (e) { return dft; }
+  }
+  function lsSet(k, v) { try { localStorage.setItem(LSKEY[k], JSON.stringify(v)); } catch (e) {} }
+  function relTime(ts) {
+    var t = Number(ts || 0);
+    if (!t) return '';
+    var d = Date.now() - t;
+    if (d < 60000) return '刚刚';
+    if (d < 3600000) return Math.round(d / 60000) + ' 分钟前';
+    if (d < 86400000) return Math.round(d / 3600000) + ' 小时前';
+    if (d < 7 * 86400000) return Math.round(d / 86400000) + ' 天前';
+    var dt = new Date(t);
+    return (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日';
+  }
+  function asList(v) { return Array.isArray(v) ? v : []; }
+  function noticesList() { return asList(lsGet('notice', [])); }
+  function scheduleList() { return asList(lsGet('sched', [])); }
+  function doneList() { return asList(lsGet('done', [])); }
+  function unreadCount() {
+    return noticesList().filter(function (n) { return !n.read; }).length;
+  }
+  function paintRailDot() {
+    if (!railDot) return;
+    var n = unreadCount();
+    railDot.style.display = n > 0 ? '' : 'none';
+    railDot.title = n > 0 ? (n + ' 条未读通知') : '暂无未读通知';
+  }
+  function addNotice(title, sub) {
+    var list = noticesList();
+    list.unshift({ t: String(title || ''), s: String(sub || ''), ts: Date.now(), read: false });
+    lsSet('notice', list.slice(0, 40));
+    paintRailDot();
+    if (currentKey === 'notices') { try { openPanel('notices'); } catch (e) {} }
+    return true;
+  }
+  function addDone(kind, title) {
+    var list = doneList();
+    list.unshift({ k: String(kind || '成果'), t: String(title || ''), ts: Date.now() });
+    lsSet('done', list.slice(0, 60));
+    if (currentKey === 'insights') { try { openPanel('insights'); } catch (e) {} }
+  }
+  function emptyBox(icon, title, sub) {
+    return '<div class="pn-empty"><span class="pe-ico">' + (ICON[icon] || ICON.doc) + '</span>' +
+      '<b>' + esc2(title) + '</b><span>' + esc2(sub) + '</span></div>';
+  }
+  window.__ecNotice = addNotice;
+  window.__ecDone = addDone;
+  window.__ecUnread = unreadCount;
+  paintRailDot();
 
   /* ---------- 面板内容 ---------- */
   var user = function () { return (typeof window.__ecUser === 'function' && window.__ecUser()) || null; };
@@ -3916,70 +4132,144 @@
       }
     },
 
-    /* 课表 */
+    /* 课表：只有自己加过才有内容 */
     schedule: {
-      ico: 'cal', title: '今日日程', sub: '2026 年 12 月 1 日 · 周一',
+      ico: 'cal', title: '今日日程',
+      sub: function () {
+        var n = scheduleList().length;
+        var d = new Date();
+        return '今天是 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · ' + (n ? n + ' 条日程' : '还没有日程');
+      },
       render: function () {
-        var rows = [
-          ['08:00', '初二(3)班 · 语文《背影》精读', '第 2 节 · 45 分钟', 'ok', '已完成'],
-          ['10:10', '初二(5)班 · 单元复习', '第 4 节 · 45 分钟', 'now', '进行中'],
-          ['14:00', '教研组会议 · 期中复盘', '会议室 A · 60 分钟', '', '待开始'],
-          ['16:30', '班会 · 学习计划制定', '本班教室 · 30 分钟', '', '待开始']
-        ];
-        return '<p class="pn-label">今天</p>' + rows.map(function (r) {
-          return '<div class="pn-row static">' + ic('cal') +
-            '<span class="r-tx"><b>' + r[1] + '</b><span>' + r[0] + ' · ' + r[2] + '</span></span>' +
-            '<span class="tag ' + r[3] + '">' + r[4] + '</span></div>';
+        var list = scheduleList().slice().sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+        var now = new Date();
+        var hhmm = (now.getHours() < 10 ? '0' : '') + now.getHours() + ':' + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
+        var addline = '<div class="pn-addline">' +
+            '<input id="schedTime" type="time" value="' + hhmm + '" aria-label="时间" />' +
+            '<input id="schedTitle" type="text" placeholder="加一条日程，回车即添加" aria-label="日程内容" />' +
+            '<button class="pn-btn primary" data-act="sched-add">添加</button>' +
+          '</div>';
+        if (!list.length) {
+          return addline +
+            emptyBox('cal', '还没有日程', '上面加一条，或者让 AI 直接把今天的安排排出来。') +
+            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="帮我排一份今天的教学安排：按上午、下午两段，逐节列出班级、内容与要准备的材料">让 AI 排今天的安排</button></div>' +
+            '<p class="pn-note">日程只存在你自己的浏览器里，没加就一直是空的。</p>';
+        }
+        return addline + '<p class="pn-label">今天 · ' + list.length + ' 条</p>' + list.map(function (r) {
+          return '<div class="pn-row">' + ic('cal') +
+            '<span class="r-tx"><b' + (r.done ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>' +
+              esc2(r.title) + '</b><span>' + esc2(r.time) + (r.meta ? ' · ' + esc2(r.meta) : '') + '</span></span>' +
+            '<button class="row-del" data-act="sched-del" data-id="' + esc2(r.id) + '" title="删除这条" aria-label="删除">✕</button>' +
+            '</div>';
         }).join('') +
-          '<p class="pn-label">快捷</p>' +
-          '<div class="pn-row" data-act="fill" data-task="帮我准备周四公开课的备课清单，含目标、流程、素材与课后作业">' +
-          ic('doc') + '<span class="r-tx"><b>生成备课清单</b><span>为下一节课准备好材料</span></span><span class="tag">生成</span></div>' +
-          '<p class="pn-note">日程为示例数据，接入教务系统后可按真实课表生成。</p>';
+          '<div class="pn-actions"><button class="pn-btn" data-act="sched-clear">清空日程</button>' +
+          '<button class="pn-btn" data-act="fill" data-task="按我今天的日程，帮我把每节课的备课重点列成清单">按日程排备课清单</button></div>';
+      },
+      after: function () {
+        var inp = $('schedTitle');
+        if (inp) {
+          inp.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            schedAdd();
+          });
+          setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+        }
       }
     },
 
-    /* 通知 */
+    /* 通知：只有真发生事情才有 */
     notices: {
-      ico: 'bell', title: '通知', sub: '4 条未读',
+      ico: 'bell', title: '通知',
+      sub: function () {
+        var n = unreadCount();
+        return n ? n + ' 条未读' : (noticesList().length ? '已全部读完' : '还没有通知');
+      },
       render: function () {
-        var items = [
-          ['3 份作业待批改', '初二(3)班 · 5 分钟前', 1],
-          ['本周学情周报已生成', '系统 · 今天 09:12', 1],
-          ['短信通道状态更新', '系统 · 今天 08:40', 1],
-          ['张三同学提交了补交作业', '初二(5)班 · 昨天 20:31', 1],
-          ['班级相册已同步', '资源库 · 昨天 18:02', 0]
-        ];
-        return '<p class="pn-label">通知中心</p>' + items.map(function (n) {
-          return '<div class="pn-row" data-act="notice">' + (n[2] ? '<span class="pn-dot"></span>' : '<span class="pn-dot" style="background:#e9e5ee"></span>') +
-            '<span class="r-tx"><b>' + n[0] + '</b><span>' + n[1] + '</span></span></div>';
+        var list = noticesList();
+        if (!list.length) {
+          return emptyBox('bell', '还没有通知', '登录、生成教案或导图、智学助教作答之后，这里会出现对应的提醒。');
+        }
+        return '<p class="pn-label">通知中心 · ' + list.length + ' 条</p>' + list.map(function (n) {
+          return '<div class="pn-row" data-act="notice" data-ts="' + Number(n.ts || 0) + '">' +
+            (n.read ? '<span class="pn-dot" style="background:#e9e5ee"></span>' : '<span class="pn-dot"></span>') +
+            '<span class="r-tx"><b>' + esc2(n.t) + '</b><span>' + esc2(n.s) + ' · ' + relTime(n.ts) + '</span></span></div>';
         }).join('') +
-          '<div class="pn-actions"><button class="pn-btn" data-act="readall">全部标为已读</button></div>';
+          '<div class="pn-actions"><button class="pn-btn" data-act="readall">全部标为已读</button>' +
+          '<button class="pn-btn danger" data-act="notice-clear">清空</button></div>';
       }
     },
 
-    /* 学情数据 */
+    /* 学情数据：全部按真实使用统计，没用过就是空的 */
     insights: {
-      ico: 'chart', title: '学情数据', sub: '本周班级概览',
+      ico: 'chart', title: '学情数据', sub: '按你的真实使用统计',
       render: function () {
-        var days = [['一', 62], ['二', 74], ['三', 58], ['四', 81], ['五', 69], ['六', 40], ['日', 28]];
-        var bars = days.map(function (d) {
-          return '<span class="b"><i style="height:' + d[1] + '%"></i><em>周' + d[0] + '</em></span>';
-        }).join('');
-        var kids = [['王乐乐', 92], ['李知远', 76], ['孙小满', 54]];
-        return '<div class="kpi-grid">' +
-            '<div class="kpi"><b>4</b><span>在读班级</span></div>' +
-            '<div class="kpi"><b>128</b><span>学生人数<em>+6</em></span></div>' +
-            '<div class="kpi"><b>26</b><span>本周任务</span></div>' +
-            '<div class="kpi"><b>87%</b><span>作业完成率<em>+4%</em></span></div>' +
+        var sched = scheduleList();
+        var dlist = doneList();
+        var notes = noticesList();
+        var total = sched.length + dlist.length + notes.length;
+        if (!total) {
+          return emptyBox('chart', '还没有可统计的数据', '你生成过教案 / 导图、加过日程或产生过通知之后，这里会有真实的统计。') +
+            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="帮我把本周的学情分析框架列出来：需要哪些数据、怎么解读、怎么落到分层辅导">先要一份分析框架</button></div>' +
+            '<p class="pn-note">不编造数字：这里只显示你自己产生的数据。</p>';
+        }
+        var kpis = '<div class="kpi-grid">' +
+            '<div class="kpi"><b>' + sched.length + '</b><span>今天日程</span></div>' +
+            '<div class="kpi"><b>' + dlist.length + '</b><span>生成成果</span></div>' +
+            '<div class="kpi"><b>' + noticesList().length + '</b><span>通知</span></div>' +
+            '<div class="kpi"><b id="insightConvNum">—</b><span>历史会话</span></div>' +
           '</div>' +
-          '<p class="pn-label">本周作业完成率</p>' +
-          '<div class="kpi" style="padding:12px"><div class="bars">' + bars + '</div></div>' +
-          '<p class="pn-label">重点关注</p>' + kids.map(function (k) {
-            return '<div class="pn-row static">' + ic('user') + '<span class="r-tx"><b>' + k[0] + '</b>' +
-              '<span>完成度 ' + k[1] + '%</span><span class="prog"><i style="width:' + k[1] + '%"></i></span></span></div>';
-          }).join('') +
-          '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="分析班级本周学情：完成率 87%，重点关注 3 名学生，给出分层辅导建议">让 EduClaw 深入分析</button></div>' +
-          '<p class="pn-note">数据为示例，接入成绩表后会按真实数据生成。</p>';
+          '<p class="pn-label">最近 7 天对话活跃</p>' +
+          '<div class="kpi" style="padding:12px" id="insightConvBox"><span style="color:#a89fb0;font-size:11.5px">读取中…</span></div>';
+        var recentDone = dlist.slice(0, 5).map(function (d) {
+          return '<div class="pn-row static">' + ic('doc') +
+            '<span class="r-tx"><b>' + esc2(d.k) + ' · ' + esc2(String(d.t || '').slice(0, 16)) + '</b>' +
+            '<span>' + relTime(d.ts) + '</span></span></div>';
+        }).join('');
+        return kpis +
+          (recentDone ? '<p class="pn-label">最近的成果</p>' + recentDone : '') +
+          '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="根据我最近的对话和生成记录，给我一份学情小结与下一步建议">让 EduClaw 写小结</button></div>';
+      },
+      after: function () {
+        var box = $('insightConvBox');
+        if (!box || !window.EC) return;
+        window.EC.get('/conversations').then(function (r) {
+          if (!box.isConnected) return;
+          var items = (r.ok && r.data.items) || [];
+          var num = $('insightConvNum');
+          if (num) num.textContent = items.length;
+          if (!items.length) {
+            box.innerHTML = '<span style="color:#a89fb0;font-size:11.5px">还没有对话记录</span>';
+            return;
+          }
+          var days = [];
+          for (var i = 6; i >= 0; i--) {
+            var d = new Date();
+            d.setDate(d.getDate() - i);
+            days.push({
+              key: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(),
+              label: ['日', '一', '二', '三', '四', '五', '六'][d.getDay()],
+              n: 0
+            });
+          }
+          items.forEach(function (it) {
+            var raw = String(it.updated_at || '').trim().replace(' ', 'T');
+            if (!raw) return;
+            if (!/(?:z|[+-]\d{2}:?\d{2})$/i.test(raw)) raw += 'Z';   /* 后端是 UTC 无时区 */
+            var t = Date.parse(raw);
+            if (!t) return;
+            var dd = new Date(t);
+            var key = dd.getFullYear() + '-' + (dd.getMonth() + 1) + '-' + dd.getDate();
+            days.forEach(function (d) { if (d.key === key) d.n++; });
+          });
+          var max = Math.max.apply(null, days.map(function (d) { return d.n; }).concat([1]));
+          box.innerHTML = '<div class="bars">' + days.map(function (d) {
+            var h = Math.max(6, Math.round((d.n / max) * 100));
+            return '<span class="b"><i style="height:' + h + '%"></i><em>' + d.label + '</em></span>';
+          }).join('') + '</div>';
+        }).catch(function () {
+          if (box.isConnected) box.innerHTML = '<span style="color:#a89fb0;font-size:11.5px">读取失败</span>';
+        });
       }
     },
 
@@ -4110,6 +4400,12 @@
       e.preventDefault();
       var key = el.getAttribute('data-panel');
       if (key === 'home') { closePanel(); focusTask(); say('已回到 EduClaw 首页'); return; }
+      if (key === 'newchat') {
+        /* 参考主流 AI 界面：点「+」直接开一个新任务，不再弹面板 */
+        closePanel();
+        if (typeof window.__ecNewChat === 'function') window.__ecNewChat();
+        return;
+      }
       if (currentKey === key) { closePanel(); return; }
       openPanel(key);
     });
@@ -4140,11 +4436,31 @@
     t.focus();
     say('已填入任务，确认后按 Enter 交给 EduClaw');
   }
+  /* 日程：加一条（回车也行） */
+  function schedAdd() {
+    var timeEl = $('schedTime');
+    var titleEl = $('schedTitle');
+    var time = timeEl ? String(timeEl.value || '').trim() : '';
+    var title = titleEl ? String(titleEl.value || '').trim() : '';
+    if (!title) {
+      if (titleEl) titleEl.focus();
+      say('先写一句日程内容，再按回车或点「添加」');
+      return;
+    }
+    var list = scheduleList();
+    list.push({
+      id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      time: time || '--:--', title: title, meta: '', done: false, ts: Date.now()
+    });
+    lsSet('sched', list.slice(-80));
+    openPanel('schedule');
+    say('已添加日程：' + (time ? time + ' ' : '') + title);
+  }
+
   function setMode(mode) {
     if (window.__ecZX && typeof window.__ecZX.setEngine === 'function') window.__ecZX.setEngine('glm', true);
     var label = $('modelLabel');
-    if (label) label.textContent = mode;
-    [].forEach.call(document.querySelectorAll('#modelPick .model-menu button'), function (b) {
+    if (label) label.textContent = mode;    [].forEach.call(document.querySelectorAll('#modelPick .model-menu button'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-model') === mode);
     });
   }
@@ -4219,13 +4535,40 @@
       closePanel(); focusTask(); return;
     }
     if (act === 'readall') {
-      [].forEach.call(body.querySelectorAll('.pn-dot'), function (d) { d.style.background = '#e9e5ee'; });
-      var dot = document.getElementById('railDot');
-      if (dot) dot.style.display = 'none';
-      subEl.textContent = '已全部标为已读';
+      var nl = noticesList();
+      nl.forEach(function (n) { n.read = true; });
+      lsSet('notice', nl);
+      paintRailDot();
+      openPanel('notices');
       say('通知已全部标为已读'); return;
     }
-    if (act === 'notice') { say('通知详情：' + (el.querySelector('.r-tx b') || {}).textContent); return; }
+    if (act === 'notice-clear') {
+      lsSet('notice', []);
+      paintRailDot();
+      openPanel('notices');
+      say('通知已清空'); return;
+    }
+    if (act === 'notice') {
+      var nts = Number(el.getAttribute('data-ts'));
+      var nl2 = noticesList();
+      nl2.forEach(function (n) { if (Number(n.ts) === nts) n.read = true; });
+      lsSet('notice', nl2);
+      paintRailDot();
+      openPanel('notices');
+      return;
+    }
+    if (act === 'sched-add') { schedAdd(); return; }
+    if (act === 'sched-del') {
+      var did = el.getAttribute('data-id');
+      lsSet('sched', scheduleList().filter(function (r) { return String(r.id) !== String(did); }));
+      openPanel('schedule');
+      say('已删除这条日程'); return;
+    }
+    if (act === 'sched-clear') {
+      lsSet('sched', []);
+      openPanel('schedule');
+      say('日程已清空'); return;
+    }
     if (act === 'file') { say('（示例）预览文件：' + el.getAttribute('data-name')); return; }
     if (act === 'upload') { say('（示例）这里可以上传课件、试卷或图片'); return; }
     if (act === 'set-api') {
@@ -4729,6 +5072,14 @@
       mdEl.scrollTop = 0;
     }
     if (typeof window.__refreshStats === 'function') { try { window.__refreshStats(); } catch (e) {} }
+    if (typeof window.__ecDone === 'function') {
+      try { window.__ecDone(active.feat.kind === 'tree' ? '思维导图' : '教案', active.topic || raw.slice(0, 16)); } catch (e) {}
+    }
+    if (typeof window.__ecNotice === 'function') {
+      try {
+        window.__ecNotice(active.feat.title + ' 已生成', (active.topic || '') + ' · ' + raw.length + ' 字');
+      } catch (e) {}
+    }
   }
 
   /* ---------------- 复制 / 下载 ---------------- */
@@ -5137,6 +5488,13 @@
     endWait();
     say('智学助教返回完成 · 用时 ' + ((Date.now() - st.t0) / 1000).toFixed(1) + 's' +
       (r && r.strategy ? ' · 策略：' + r.strategy : ''));
+    var kind = st.kind === 'mind' ? '思维导图' : (st.kind === 'image' ? '拍照讲解' : '智学问答');
+    if (typeof window.__ecDone === 'function') {
+      try { window.__ecDone(kind, (r && (r.topic || r.strategy || r.question)) || ''); } catch (e) {}
+    }
+    if (typeof window.__ecNotice === 'function') {
+      try { window.__ecNotice('智学助教 · ' + kind + ' 已完成', (r && r.strategy) || ''); } catch (e) {}
+    }
   }
 
   function open(kind) {
