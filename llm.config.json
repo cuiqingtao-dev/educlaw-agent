@@ -1,0 +1,20 @@
+{
+  "_说明": "云端大模型配置（OpenAI 兼容）。密钥只在 .env；当前账号 glm-4-flash / glm-4.5-flash 免费可用，充值后可把 专家 换成 glm-4.7 或 glm-5.4",
+  "provider": "zhipu",
+  "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+  "apiKey": "",
+  "model": "glm-4-flash",
+  "_按模式换模型": "专家=强模型，通用=平衡，快速=最便宜；不填就都用上面的 model",
+  "modeModels": {
+    "专家": "glm-4.5-flash",
+    "通用": "glm-4-flash",
+    "快速": "glm-4-flash"
+  },
+  "_其它可选": "智谱 glm-4.5/4.6/4.7/5/5.1/5.2/5.3/5.4/5.3-flashx；DeepSeek deepseek-chat；千问 qwen-plus",
+  "temperature": 0.7,
+  "maxTokens": 1800,
+  "historyLimit": 12,
+  "requestTimeoutMs": 120000,
+  "useServerPrompts": true,
+  "systemPrompt": ""
+}

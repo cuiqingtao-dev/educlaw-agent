@@ -1,0 +1,13 @@
+{
+  "name": "educlaw-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EduClaw 教育 Agent 后端（云模型 + 云端部署）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

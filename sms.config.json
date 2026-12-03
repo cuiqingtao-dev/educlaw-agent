@@ -1,0 +1,23 @@
+{
+  "_说明": "短信服务商配置。provider 可选：console（演示模式）/ aliyun（阿里云短信）/ twilio。改完保存，重启服务生效。",
+  "_pageNotice": "演示模式下验证码以「短信通知卡片」形式出现在页面右上角；填好真通道后短信会真的发到手机，页面只提示已发送。",
+  "provider": "console",
+
+  "_previewSmsOnPage说明": "设为 true 时，即使真发短信，页面也会显示短信内容（方便调试，会暴露验证码，正式使用请保持 false）",
+  "previewSmsOnPage": false,
+
+  "aliyun": {
+    "accessKeyId": "在这里填阿里云 AccessKeyId",
+    "accessKeySecret": "在这里填阿里云 AccessKeySecret",
+    "signName": "在这里填短信签名（需在阿里云控制台审核通过，如：EduClaw）",
+    "templateCode": "SMS_XXXXXXX",
+    "templateParamKey": "code",
+    "regionId": "cn-hangzhou"
+  },
+
+  "twilio": {
+    "accountSid": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "authToken": "在这里填 Twilio AuthToken",
+    "from": "+12025550123"
+  }
+}

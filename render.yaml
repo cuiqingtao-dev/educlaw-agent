@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: educlaw-agent
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: EC_HOST
+        value: 0.0.0.0
+      - key: EC_DESKTOP_HTML
+        value: ./EduClaw.html
+      - key: EC_DATA_DIR
+        value: ./data
+      - key: EC_CORS_ORIGIN
+        value: "*"
+      - key: EC_TRUST_PROXY
+        value: "1"
+      - key: EC_LLM_PROVIDER
+        value: zhipu
+      - key: EC_LLM_BASE_URL
+        value: https://open.bigmodel.cn/api/paas/v4
+      - key: EC_LLM_MODEL
+        value: glm-4-flash
+      - key: EC_LLM_API_KEY
+        sync: false

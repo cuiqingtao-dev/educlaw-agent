@@ -1,0 +1,955 @@
+'use strict';
+/**
+ * EduClaw 本地服务
+ * ---------------------------------------------------------------
+ * 零依赖：只需要 Node.js（>= 22，内置 node:sqlite）
+ * 职责：提供注册 / 登录 / 短信验证码 / 会话接口，账号数据存进本地 SQLite
+ * 数据库文件：data/educlaw.db
+ * 启动：双击「启动EduClaw.cmd」，或命令行 node server.js
+ */
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+/* ---------- 先加载 .env（必须在 require llm/sms 之前，它们启动时就读环境变量）----------
+   规则：已存在的真实环境变量优先；支持 KEY=VALUE、# 注释、值可选引号 */
+(function loadDotEnv() {
+  const file = path.join(__dirname, '.env');
+  if (!fs.existsSync(file)) return;
+  let count = 0;
+  try {
+    const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    for (const rawLine of text.split('\n')) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let value = line.slice(eq + 1).trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      if (process.env[key] === undefined) {
+        process.env[key] = value;
+        count++;
+      }
+    }
+    if (count) console.log(`[配置] 已从 .env 载入 ${count} 项环境变量`);
+  } catch (e) {
+    console.error('[配置] .env 读取失败：' + e.message);
+  }
+})();
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const sms = require('./sms');
+const llm = require('./llm');
+const tools = require('./tools');
+
+/* ============================== 配置 ============================== */
+/* Render / Railway 等平台注入的是 PORT（不是 EC_PORT），两者都支持 */
+const PORT = Number(process.env.EC_PORT || process.env.PORT || 8787);
+const HOST = process.env.EC_HOST || '127.0.0.1';           /* 云端/容器里设 0.0.0.0 */
+const ROOT = __dirname;
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const DATA_DIR = process.env.EC_DATA_DIR
+  ? path.resolve(process.env.EC_DATA_DIR)
+  : path.join(ROOT, 'data');                                /* 容器里挂卷到 /data */
+const DB_FILE = path.join(DATA_DIR, 'educlaw.db');
+/* 桌面上的单文件界面（双击它也能独立运行，只是没有数据库/真短信）；
+   容器/云端可用 EC_DESKTOP_HTML 指定路径；部署包里界面通常与服务同目录 */
+const DESKTOP_HTML = process.env.EC_DESKTOP_HTML
+  ? path.resolve(process.env.EC_DESKTOP_HTML)
+  : path.join(ROOT, '..', 'EduClaw.html');
+/* 首页候选路径：优先环境变量/桌面版，其次同目录（部署包布局），最后 public/ */
+const INDEX_CANDIDATES = [
+  DESKTOP_HTML,
+  path.join(ROOT, 'EduClaw.html'),
+  path.join(ROOT, 'public', 'index.html')
+];
+/* 允许跨域的前端来源：留空=只允许同源；* = 任意；也可写多个域名逗号分隔 */
+const CORS_ORIGIN = String(process.env.EC_CORS_ORIGIN || '').trim();
+const TRUST_PROXY = /^(1|true|yes)$/i.test(String(process.env.EC_TRUST_PROXY || ''));
+
+/* 问答限流：同一 IP 在时间窗内最多 N 次，保护云端 Key 不被刷 */
+const CHAT_LIMIT = Number(process.env.EC_CHAT_LIMIT || 30);
+const CHAT_WINDOW = Number(process.env.EC_CHAT_WINDOW_MS || 5 * 60 * 1000);
+const chatHits = new Map();
+
+const CODE_TTL = 5 * 60;            // 验证码有效期（秒）：5 分钟
+const RESEND_COOLDOWN = 60;         // 同一手机号重发冷却（秒）
+const MAX_CODE_TRIES = 5;           // 验证码最多试错次数
+const MAX_PWD_TRIES = 5;            // 密码最多试错次数
+const PWD_WINDOW = 10 * 60 * 1000;  // 密码试错窗口（毫秒）
+const SESSION_TTL = 7 * 24 * 3600;  // 会话有效期（秒）：7 天
+
+const PHONE_RE = /^1[3-9]\d{9}$/;
+const SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治', '信息技术', '体育', '音乐', '美术', '其他'];
+const GRADES = [
+  '一年级', '二年级', '三年级', '四年级', '五年级', '六年级',
+  '初一', '初二', '初三',
+  '高一', '高二', '高三',
+  '大一', '大二', '大三', '大四'
+];
+
+/* ============================== 数据库 ============================== */
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const db = new DatabaseSync(DB_FILE);
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+
+  CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone         TEXT    NOT NULL UNIQUE,
+    role          TEXT    NOT NULL,
+    name          TEXT    NOT NULL,
+    school        TEXT    NOT NULL,
+    subject       TEXT,
+    grade         TEXT,
+    class_name    TEXT,
+    student_no    TEXT,
+    password_hash TEXT    NOT NULL,
+    password_salt TEXT    NOT NULL,
+    status        TEXT    NOT NULL DEFAULT 'active',
+    created_at    TEXT    NOT NULL,
+    last_login_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS sms_codes (
+    phone      TEXT    NOT NULL,
+    purpose    TEXT    NOT NULL,
+    code       TEXT    NOT NULL,
+    sent_at    INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    tries      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (phone, purpose)
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token      TEXT    PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS conversations (
+    id         TEXT PRIMARY KEY,
+    user_phone TEXT,
+    title      TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS messages (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    conv_id    TEXT NOT NULL,
+    role       TEXT NOT NULL,
+    content    TEXT NOT NULL,
+    mode       TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages (conv_id);
+
+  /* Agent 工具调用审计：谁、在哪个会话、调了什么工具、成功与否 */
+  CREATE TABLE IF NOT EXISTS tool_calls (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    conv_id    TEXT,
+    name       TEXT NOT NULL,
+    args       TEXT,
+    ok         INTEGER NOT NULL DEFAULT 1,
+    result     TEXT,
+    created_at TEXT NOT NULL
+  );
+`);
+
+/* ============================== 工具 ============================== */
+const nowISO = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+const maskPhone = (p) => p.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+function newPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return { salt, hash: hashPassword(password, salt) };
+}
+function verifyPassword(password, salt, hash) {
+  const a = Buffer.from(hashPassword(password, salt), 'hex');
+  const b = Buffer.from(hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/* 云端免费实例磁盘是临时的：库被清空时自动补两个演示账号，保证部署完立刻能登录 */
+function seedDemoUsers() {
+  try {
+    const enabled = !/^(0|false|no)$/i.test(String(process.env.EC_SEED_DEMO || '1'));
+    if (!enabled) return;
+    const count = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+    if (count > 0) return;
+    const demos = [
+      { phone: '13800138001', role: '老师', name: '王小明', school: '第一实验中学', subject: '语文', grade: '初二', pass: 'edu123456' },
+      { phone: '13800138002', role: '学生', name: '李小雨', school: '第二实验小学', grade: '初一', className: '3 班', pass: 'stu123456' }
+    ];
+    const ins = db.prepare(
+      `INSERT INTO users (phone, role, name, school, subject, grade, class_name, student_no,
+                          password_hash, password_salt, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
+    );
+    for (const d of demos) {
+      const { salt, hash } = newPassword(d.pass);
+      ins.run(d.phone, d.role, d.name, d.school, d.subject || null, d.grade || null,
+        d.className || null, null, hash, salt, nowISO());
+    }
+    console.log('[初始化] 库是空的，已写入演示账号：老师 13800138001/edu123456，学生 13800138002/stu123456');
+  } catch (e) {
+    console.error('[初始化] 演示账号写入失败：' + e.message);
+  }
+}
+
+function publicUser(row) {
+  if (!row) return null;  return {
+    id: row.id,
+    phone: row.phone,
+    role: row.role,
+    name: row.name,
+    school: row.school,
+    subject: row.subject,
+    grade: row.grade,
+    className: row.class_name,
+    studentNo: row.student_no,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at
+  };
+}
+
+function sendJSON(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(body)
+  });
+  res.end(body);
+}
+function fail(res, status, code, error, field, extra) {
+  sendJSON(res, status, Object.assign({ ok: false, code, error, field: field || null }, extra || {}));
+}
+
+function readJSON(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 64 * 1024) { reject(new Error('body too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      let raw = Buffer.concat(chunks).toString('utf8');
+      /* 去掉可能存在的 BOM，避免 JSON.parse 报 invalid json */
+      if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
+      raw = raw.trim();
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch (e) { reject(new Error('invalid json')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+/* ============================== 验证码 ============================== */
+function sendCode(phone, purpose) {
+  const now = Date.now();
+  const row = db.prepare('SELECT sent_at FROM sms_codes WHERE phone = ? AND purpose = ?').get(phone, purpose);
+  if (row && now - row.sent_at < RESEND_COOLDOWN * 1000) {
+    const wait = Math.ceil((RESEND_COOLDOWN * 1000 - (now - row.sent_at)) / 1000);
+    return { ok: false, status: 429, code: 'TOO_FREQUENT', error: `发送太频繁，请 ${wait} 秒后再试`, field: 'phone', retryAfter: wait };
+  }
+  const code = String(crypto.randomInt(100000, 1000000));
+  db.prepare(
+    `INSERT INTO sms_codes (phone, purpose, code, sent_at, expires_at, tries)
+     VALUES (?, ?, ?, ?, ?, 0)
+     ON CONFLICT(phone, purpose) DO UPDATE SET
+       code = excluded.code, sent_at = excluded.sent_at, expires_at = excluded.expires_at, tries = 0`
+  ).run(phone, purpose, code, now, now + CODE_TTL * 1000);
+
+  /* 演示模式才把验证码打印到控制台；真实短信模式不落日志，避免泄露 */
+  if (sms.config.mode === 'demo') {
+    console.log(`[SMS] ${maskPhone(phone)} ${purpose} 验证码 ${code}（${CODE_TTL / 60} 分钟内有效）`);
+  }
+  return { ok: true, code };
+}
+
+function consumeCode(phone, purpose, input) {
+  const row = db.prepare('SELECT * FROM sms_codes WHERE phone = ? AND purpose = ?').get(phone, purpose);
+  if (!row) return { ok: false, code: 'CODE_REQUIRED', error: '请先获取验证码', field: 'code' };
+  if (Date.now() > row.expires_at) {
+    return { ok: false, code: 'CODE_EXPIRED', error: '验证码已过期（有效期 5 分钟），请重新获取', field: 'code' };
+  }
+  if (row.tries >= MAX_CODE_TRIES) {
+    return { ok: false, code: 'CODE_LOCKED', error: '验证码错误次数过多，请重新获取', field: 'code' };
+  }
+  if (str(input) !== row.code) {
+    db.prepare('UPDATE sms_codes SET tries = tries + 1 WHERE phone = ? AND purpose = ?').run(phone, purpose);
+    const left = MAX_CODE_TRIES - row.tries - 1;
+    return {
+      ok: false,
+      code: 'CODE_INVALID',
+      error: left > 0 ? `验证码不正确，还可尝试 ${left} 次` : '验证码错误次数过多，请重新获取',
+      field: 'code'
+    };
+  }
+  db.prepare('DELETE FROM sms_codes WHERE phone = ? AND purpose = ?').run(phone, purpose);
+  return { ok: true };
+}
+
+/* ============================== 会话 ============================== */
+function createSession(userId) {
+  const token = crypto.randomBytes(24).toString('hex');
+  const now = Date.now();
+  db.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .run(token, userId, now, now + SESSION_TTL * 1000);
+  return token;
+}
+function sessionOf(req) {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
+  if (!m) return null;
+  const row = db.prepare('SELECT * FROM sessions WHERE token = ?').get(m[1].trim());
+  if (!row) return null;
+  if (Date.now() > row.expires_at) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(row.token);
+    return null;
+  }
+  return row;
+}
+
+/* 密码试错限制（内存计数，重启后清零） */
+const pwdAttempts = new Map();
+function pwdGuard(phone) {
+  const rec = pwdAttempts.get(phone);
+  const now = Date.now();
+  if (!rec || now - rec.first > PWD_WINDOW) return { locked: false };
+  if (rec.count >= MAX_PWD_TRIES) {
+    return { locked: true, wait: Math.ceil((PWD_WINDOW - (now - rec.first)) / 60000) };
+  }
+  return { locked: false, left: MAX_PWD_TRIES - rec.count };
+}
+function pwdMiss(phone) {
+  const now = Date.now();
+  const rec = pwdAttempts.get(phone);
+  if (!rec || now - rec.first > PWD_WINDOW) pwdAttempts.set(phone, { count: 1, first: now });
+  else rec.count++;
+}
+function pwdClear(phone) { pwdAttempts.delete(phone); }
+
+/* ============================== 接口 ============================== */
+
+/* 短信验证码：登录只发给已注册手机号，注册只发给未注册手机号 */
+async function apiSmsSend(req, res) {
+  const body = await readJSON(req);
+  const phone = str(body.phone).trim();
+  const purpose = body.purpose === 'register' ? 'register' : 'login';
+
+  if (!PHONE_RE.test(phone)) return fail(res, 400, 'BAD_PHONE', '请输入正确的 11 位手机号', 'phone');
+
+  const user = db.prepare('SELECT id, status FROM users WHERE phone = ?').get(phone);
+
+  if (purpose === 'login') {
+    if (!user) return fail(res, 404, 'NOT_REGISTERED', '该手机号尚未注册，请先注册', 'phone');
+    if (user.status !== 'active') return fail(res, 403, 'ACCOUNT_DISABLED', '该账号已被禁用，无法登录', 'phone');
+  } else {
+    if (user) return fail(res, 409, 'PHONE_TAKEN', '该手机号已注册，请直接登录', 'phone');
+  }
+
+  const sent = sendCode(phone, purpose);
+  if (!sent.ok) return fail(res, sent.status, sent.code, sent.error, sent.field, { retryAfter: sent.retryAfter });
+
+  /* 真正下发短信：配好服务商就发到手机，没配就回落到演示模式 */
+  const delivered = await sms.send(phone, sent.code);
+  if (!delivered.ok) {
+    /* 发送失败：作废这次验证码，避免用户白等 */
+    db.prepare('DELETE FROM sms_codes WHERE phone = ? AND purpose = ?').run(phone, purpose);
+    return fail(res, 502, 'SMS_SEND_FAILED', '短信发送失败，请稍后重试（' + (delivered.error || '未知错误') + '）', 'phone');
+  }
+
+  const payload = {
+    ok: true,
+    phone: maskPhone(phone),
+    expiresIn: CODE_TTL,
+    cooldown: RESEND_COOLDOWN,
+    mode: delivered.demo ? 'demo' : 'real',
+    provider: delivered.provider,
+    providerLabel: (sms.PROVIDERS[delivered.provider] || {}).label || delivered.provider
+  };
+  /* 演示模式（或真发模式下开了调试预览）才把短信内容与验证码回给页面 */
+  if (delivered.demo || sms.config.preview) {
+    payload.devCode = sent.code;
+    payload.smsText = delivered.smsText || ('【EduClaw】您的验证码是 ' + sent.code + '，5 分钟内有效。请勿泄露给他人。');
+    payload.preview = !delivered.demo;
+  }
+
+  return sendJSON(res, 200, payload);
+}
+
+/* 注册：写入 users 表 */
+async function apiRegister(req, res) {
+  const body = await readJSON(req);
+  const role = str(body.role);
+  const name = str(body.name).trim();
+  const school = str(body.school).trim();
+  const phone = str(body.phone).trim();
+  const password = str(body.password);
+  const code = str(body.code).trim();
+
+  if (!['老师', '学生'].includes(role)) return fail(res, 400, 'BAD_ROLE', '请选择身份（老师 / 学生）', 'role');
+  if (name.length < 2 || name.length > 20) return fail(res, 400, 'BAD_NAME', '请输入 2-20 个字的真实姓名', 'name');
+  if (school.length < 2 || school.length > 40) return fail(res, 400, 'BAD_SCHOOL', '请输入学校名称', 'school');
+  if (!PHONE_RE.test(phone)) return fail(res, 400, 'BAD_PHONE', '请输入正确的 11 位手机号', 'phone');
+  if (password.length < 6 || password.length > 64) return fail(res, 400, 'BAD_PASSWORD', '密码长度至少 6 位', 'password');
+
+  /* 已注册的手机号禁止再次注册 */
+  if (db.prepare('SELECT id FROM users WHERE phone = ?').get(phone)) {
+    return fail(res, 409, 'PHONE_TAKEN', '该手机号已注册，请直接登录', 'phone');
+  }
+
+  const codeCheck = consumeCode(phone, 'register', code);
+  if (!codeCheck.ok) return fail(res, 400, codeCheck.code, codeCheck.error, codeCheck.field);
+
+  /* 老师 / 学生 的专属字段各自校验 */
+  let subject = null, grade = null, className = null, studentNo = null;
+  if (role === '老师') {
+    subject = str(body.subject).trim();
+    grade = str(body.grade).trim();
+    if (!SUBJECTS.includes(subject)) return fail(res, 400, 'BAD_SUBJECT', '请选择任教学科', 'subject');
+    if (!GRADES.includes(grade)) return fail(res, 400, 'BAD_GRADE', '请选择任教年级', 'grade');
+  } else {
+    grade = str(body.grade).trim();
+    className = str(body.className).trim();
+    studentNo = str(body.studentNo).trim() || null;
+    if (!GRADES.includes(grade)) return fail(res, 400, 'BAD_GRADE', '请选择所在年级', 'grade');
+    if (!className || className.length > 20) return fail(res, 400, 'BAD_CLASS', '请填写班级，如「3 班」', 'className');
+    if (studentNo && studentNo.length > 20) return fail(res, 400, 'BAD_STUDENT_NO', '学号最多 20 个字符', 'studentNo');
+  }
+
+  const { salt, hash } = newPassword(password);
+  const info = db.prepare(
+    `INSERT INTO users (phone, role, name, school, subject, grade, class_name, student_no,
+                        password_hash, password_salt, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
+  ).run(phone, role, name, school, subject, grade, className, studentNo, hash, salt, nowISO());
+
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  console.log(`[注册] ${role} ${name} ${maskPhone(phone)} → 已写入数据库（id=${row.id}）`);
+
+  return sendJSON(res, 201, { ok: true, user: publicUser(row) });
+}
+
+/* 账号密码登录：数据库里没有的账号一律拒绝 */
+async function apiLoginPassword(req, res) {
+  const body = await readJSON(req);
+  const phone = str(body.phone).trim();
+  const password = str(body.password);
+  const wantRole = str(body.role).trim();
+
+  if (!PHONE_RE.test(phone)) return fail(res, 400, 'BAD_PHONE', '请输入注册时使用的 11 位手机号', 'phone');
+  if (password.length < 6) return fail(res, 400, 'BAD_PASSWORD', '密码至少 6 位', 'password');
+
+  const guard = pwdGuard(phone);
+  if (guard.locked) {
+    return fail(res, 429, 'ACCOUNT_LOCKED', `密码错误次数过多，请 ${guard.wait} 分钟后再试`, 'password');
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE phone = ?').get(phone);
+  if (!user) return fail(res, 404, 'NOT_REGISTERED', '该手机号尚未注册，请先注册', 'phone');
+  if (user.status !== 'active') return fail(res, 403, 'ACCOUNT_DISABLED', '该账号已被禁用，无法登录', 'phone');
+
+  if (!verifyPassword(password, user.password_salt, user.password_hash)) {
+    pwdMiss(phone);
+    const g = pwdGuard(phone);
+    const left = g.locked ? 0 : (g.left || MAX_PWD_TRIES) - 1;
+    return fail(res, 401, 'BAD_PASSWORD',
+      left > 0 ? `密码不正确，还可尝试 ${left} 次` : '密码错误次数过多，请稍后再试', 'password');
+  }
+  if (wantRole && wantRole !== user.role) {
+    return fail(res, 409, 'ROLE_MISMATCH', `该手机号注册身份是「${user.role}」，请选择对应身份登录`, 'role');
+  }
+
+  pwdClear(phone);
+  const stamp = nowISO();
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(stamp, user.id);
+  user.last_login_at = stamp;
+
+  const token = createSession(user.id);
+  console.log(`[登录] ${user.role} ${user.name} ${maskPhone(phone)}（密码登录）`);
+  return sendJSON(res, 200, { ok: true, token, user: publicUser(user) });
+}
+
+/* 短信验证码登录取：只允许已注册手机号 */
+async function apiLoginSms(req, res) {
+  const body = await readJSON(req);
+  const phone = str(body.phone).trim();
+  const code = str(body.code).trim();
+  const wantRole = str(body.role).trim();
+
+  if (!PHONE_RE.test(phone)) return fail(res, 400, 'BAD_PHONE', '请输入正确的 11 位手机号', 'phone');
+
+  const user = db.prepare('SELECT * FROM users WHERE phone = ?').get(phone);
+  if (!user) return fail(res, 404, 'NOT_REGISTERED', '该手机号尚未注册，请先注册', 'phone');
+  if (user.status !== 'active') return fail(res, 403, 'ACCOUNT_DISABLED', '该账号已被禁用，无法登录', 'phone');
+
+  const codeCheck = consumeCode(phone, 'login', code);
+  if (!codeCheck.ok) return fail(res, 400, codeCheck.code, codeCheck.error, codeCheck.field);
+
+  if (wantRole && wantRole !== user.role) {
+    return fail(res, 409, 'ROLE_MISMATCH', `该手机号注册身份是「${user.role}」，请选择对应身份登录`, 'role');
+  }
+
+  const stamp = nowISO();
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(stamp, user.id);
+  user.last_login_at = stamp;
+
+  const token = createSession(user.id);
+  console.log(`[登录] ${user.role} ${user.name} ${maskPhone(phone)}（短信验证码）`);
+  return sendJSON(res, 200, { ok: true, token, user: publicUser(user) });
+}
+
+async function apiMe(req, res) {
+  const s = sessionOf(req);
+  if (!s) return fail(res, 401, 'NO_SESSION', '登录状态已失效，请重新登录');
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(s.user_id);
+  if (!user) return fail(res, 401, 'NO_SESSION', '账号不存在，请重新登录');
+  return sendJSON(res, 200, { ok: true, user: publicUser(user) });
+}
+
+async function apiLogout(req, res) {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
+  if (m) db.prepare('DELETE FROM sessions WHERE token = ?').run(m[1].trim());
+  return sendJSON(res, 200, { ok: true });
+}
+
+/* 只读统计：方便确认数据确实落库 */
+async function apiStats(req, res) {
+  const total = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+  const teachers = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = '老师'").get().c;
+  const students = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = '学生'").get().c;
+  return sendJSON(res, 200, { ok: true, total, teachers, students, db: 'sqlite', file: 'data/educlaw.db' });
+}
+
+/* 短信通道状态（不含密钥），给设置面板展示 */async function apiSmsStatus(req, res) {
+  const c = sms.config;
+  return sendJSON(res, 200, {
+    ok: true,
+    mode: c.mode,                       // real | demo
+    provider: c.provider,               // aliyun | twilio | console
+    providerLabel: (sms.PROVIDERS[c.provider] || {}).label || c.provider,
+    preview: c.preview,
+    fallbackReason: c.fallbackReason || '',
+    detail: sms.describe(),
+    codeTtlSeconds: CODE_TTL,
+    resendCooldownSeconds: RESEND_COOLDOWN
+  });
+}
+
+/* ============================== 问答（Agent） ============================== */
+
+/* 模型通道探活：前端用来显示"模型就绪 / 未连接" */
+async function apiChatStatus(req, res) {
+  const p = await llm.probe();
+  return sendJSON(res, 200, {
+    ok: p.ok,
+    reachable: p.ok,
+    hasModel: p.hasModel !== false,
+    provider: llm.config.provider,
+    model: llm.config.model,
+    modeModels: llm.config.modeModels || {},
+    baseUrl: llm.config.baseUrl,
+    detail: llm.describe(),
+    models: (p.models || []).slice(0, 20),
+    error: p.error || '',
+    notes: p.ok && p.hasModel === false
+      ? '模型 ' + llm.config.model + ' 不可用：请检查该模型是否需要充值/是否有权限'
+      : (p.note || '')
+  });
+}
+
+function ensureConversation(convId, userPhone, firstUserText) {
+  const id = (typeof convId === 'string' && convId.length > 0 && convId.length <= 64)
+    ? convId
+    : 'c_' + crypto.randomBytes(8).toString('hex');
+  const row = db.prepare('SELECT id FROM conversations WHERE id = ?').get(id);
+  if (!row) {
+    db.prepare('INSERT INTO conversations (id, user_phone, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(id, userPhone || null, String(firstUserText || '新会话').slice(0, 40), nowISO(), nowISO());
+  }
+  return id;
+}
+
+function saveMessage(convId, role, content, mode) {
+  db.prepare('INSERT INTO messages (conv_id, role, content, mode, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(convId, role, String(content), mode || null, nowISO());
+  db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').run(nowISO(), convId);
+}
+
+/* ============================== Agent 问答（带工具调用） ============================== */
+
+const TOOL_MAX_STEPS = Number(process.env.EC_TOOL_MAX_STEPS || 3);   /* 一次提问内最多几轮工具调用 */
+const ROLE_NAMES = ['老师', '学生'];
+
+/* 工具调用审计入库 */
+function auditToolCall(convId, name, args, ok, result) {
+  try {
+    db.prepare('INSERT INTO tool_calls (conv_id, name, args, ok, result, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(convId || null, String(name || ''), JSON.stringify(args || {}).slice(0, 2000),
+        ok ? 1 : 0, JSON.stringify(result || {}).slice(0, 4000), nowISO());
+  } catch (e) {
+    console.error('[工具] 审计写入失败：' + e.message);
+  }
+}
+
+/* 给前端展示的一句话摘要（不含大对象） */
+function toolSummary(name, result) {
+  if (!result) return '';
+  if (result.error) return '失败：' + result.error;
+  if (name === 'get_time') return result.text || '';
+  if (name === 'calc') return '= ' + result.value;
+  if (name === 'query_db') return '返回 ' + result.rowCount + ' 行';
+  if (name === 'search_messages') return '命中 ' + result.hits + ' 条';
+  return '完成';
+}
+
+/**
+ * 问答主流程（Agent 循环）
+ *   1. 让模型决策：直接答 or 调工具
+ *   2. 需要工具 → 服务端执行 → 结果回喂 → 再来一轮（最多 TOOL_MAX_STEPS 轮）
+ *   3. 模型给出最终回答 → 分片流式推给前端
+ * SSE 事件：{conversationId/model/tools} → {tool_call}* → {tool_result}* → {delta}* → {done}
+ */
+async function apiChat(req, res) {
+  const body = await readJSON(req);
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const lastUser = [...messages].reverse().find((m) => m && m.role === 'user');
+  if (!lastUser || !String(lastUser.content || '').trim()) {
+    return fail(res, 400, 'EMPTY_MESSAGE', '请先输入要问的内容', 'message');
+  }
+
+  const session = sessionOf(req);
+  const userRow = session ? db.prepare('SELECT phone, role FROM users WHERE id = ?').get(session.user_id) : null;
+  const userPhone = userRow ? userRow.phone : null;
+  const effectiveRole = ROLE_NAMES.includes(body.role) ? body.role : ((userRow && userRow.role) || '老师');
+  const convId = ensureConversation(body.conversationId, userPhone, String(lastUser.content).trim());
+
+  /* 先落库用户消息，模型挂了也不丢提问 */
+  saveMessage(convId, 'user', String(lastUser.content).trim(), body.mode || null);
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const send = (obj) => { try { res.write('data: ' + JSON.stringify(obj) + '\n\n'); } catch (e) {} };
+  let aborted = false;
+  res.on('close', () => { aborted = true; });
+
+  send({
+    conversationId: convId,
+    model: llm.config.model,
+    tools: tools.list().map((t) => t.name)
+  });
+
+  const ctx = { db, role: effectiveRole, userPhone, convId };
+  const convo = messages
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
+    .map((m) => ({ role: m.role, content: String(m.content || '') }));
+
+  let finalText = '';
+  let usedTools = 0;
+
+  for (let step = 1; step <= TOOL_MAX_STEPS && !aborted; step++) {
+    let plan;
+    try {
+      plan = await llm.planStep({ messages: convo, tools: tools.defs, mode: body.mode, role: effectiveRole });
+    } catch (e) {
+      console.error('[Agent] 规划失败：' + e.message);
+      send({ error: '模型调用失败：' + e.message });
+      break;
+    }
+
+    if (!plan.toolCalls.length) { finalText = plan.content || ''; break; }
+
+    /* 回放模型的工具请求，再逐个执行 */
+    convo.push({ role: 'assistant', content: plan.content || '', tool_calls: plan.toolCalls });
+
+    for (const tc of plan.toolCalls) {
+      if (aborted) break;
+      const name = (tc.function && tc.function.name) || '';
+      let args = {};
+      try { args = JSON.parse((tc.function && tc.function.arguments) || '{}'); }
+      catch (e) { args = {}; }
+
+      send({ tool_call: { id: tc.id, name, args } });
+      const result = await tools.run(name, args, ctx);
+      const ok = !(result && result.error);
+      usedTools++;
+      auditToolCall(convId, name, args, ok, result);
+      send({
+        tool_result: {
+          id: tc.id, name, ok,
+          summary: toolSummary(name, result),
+          preview: JSON.stringify(result).slice(0, 500)
+        }
+      });
+      console.log(`[工具] ${convId} ${name} ${JSON.stringify(args).slice(0, 80)} → ${ok ? 'OK' : 'FAIL'}`);
+      convo.push({ role: 'tool', tool_call_id: tc.id, name, content: JSON.stringify(result).slice(0, 4000) });
+    }
+  }
+
+  /* 工具轮次用尽 / 规划出错：带着已有结果让模型收个尾（不再给工具） */
+  if (!finalText && !aborted) {
+    try {
+      const wrap = await llm.planStep({ messages: convo, tools: [], mode: body.mode, role: effectiveRole });
+      finalText = wrap.content || '（没能拿到结果，请换个问法再试一次）';
+    } catch (e) {
+      send({ error: '生成回答失败：' + e.message });
+    }
+  }
+
+  /* 分片推送，保持"逐字出现"的体验 */
+  if (finalText && !aborted) {
+    const SIZE = 24;
+    for (let i = 0; i < finalText.length && !aborted; i += SIZE) {
+      send({ delta: finalText.slice(i, i + SIZE) });
+      await new Promise((r) => setTimeout(r, 8));
+    }
+  }
+
+  send({ done: true, aborted, toolCalls: usedTools });
+  try { res.end(); } catch (e) {}
+
+  if (finalText.trim()) {
+    saveMessage(convId, 'assistant', finalText, body.mode || null);
+    console.log(`[Agent] ${convId} 回答 ${finalText.length} 字（工具 ${usedTools} 次）`);
+  }
+}
+
+/* 工具清单：前端/调试用 */
+async function apiTools(req, res) {
+  return sendJSON(res, 200, { ok: true, count: tools.TOOLS.length, tools: tools.list() });
+}
+
+/* 会话列表 / 单个会话的历史消息 */
+async function apiConversations(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const id = url.searchParams.get('id');
+  if (id) {
+    const conv = db.prepare('SELECT id, title, created_at, updated_at FROM conversations WHERE id = ?').get(id);
+    if (!conv) return fail(res, 404, 'NOT_FOUND', '会话不存在');
+    const rows = db.prepare('SELECT role, content, mode, created_at FROM messages WHERE conv_id = ? ORDER BY id').all(id);
+    return sendJSON(res, 200, { ok: true, conversation: conv, messages: rows });
+  }
+  const items = db.prepare('SELECT id, title, updated_at FROM conversations ORDER BY updated_at DESC LIMIT 20').all();
+  return sendJSON(res, 200, { ok: true, items });
+}
+
+/* ============================== 静态资源 ============================== */
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2'
+};
+function serveStatic(req, res) {
+  let urlPath;
+  try { urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
+  catch { urlPath = '/'; }
+
+  /* 首页优先用「桌面上的 EduClaw.html」——全站唯一的界面文件，避免出现两份副本 */
+  const isIndex = (urlPath === '/' || urlPath === '' || urlPath === '/index.html');
+  const candidates = isIndex
+    ? INDEX_CANDIDATES
+    : [path.normalize(path.join(PUBLIC_DIR, urlPath))];
+
+  const filePath = candidates.find((f) => f && fs.existsSync(f));
+  if (!filePath) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('404 Not Found');
+  }
+  fs.readFile(filePath, (err, buf) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('404 Not Found');
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(buf);
+  });
+}
+
+/* ============================== 路由 ============================== */
+const ROUTES = {
+  'POST /api/sms/send': apiSmsSend,
+  'POST /api/register': apiRegister,
+  'POST /api/login/password': apiLoginPassword,
+  'POST /api/login/sms': apiLoginSms,
+  'GET /api/me': apiMe,
+  'POST /api/logout': apiLogout,
+  'GET /api/stats': apiStats,
+  'GET /api/sms/status': apiSmsStatus,
+  'GET /api/health': apiHealth,
+  'GET /api/chat/status': apiChatStatus,
+  'GET /api/tools': apiTools,
+  'POST /api/chat': apiChat,
+  'GET /api/conversations': apiConversations
+};
+
+/* ---------- 跨域：前端与后端不同域时用，EC_CORS_ORIGIN 控制 ---------- */
+function applyCors(req, res) {
+  if (!CORS_ORIGIN) return false;
+  const origin = req.headers.origin || '';
+  const list = CORS_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);
+  const allow = list.includes('*') ? '*' : (origin && list.includes(origin) ? origin : '');
+  if (!allow) return false;
+  res.setHeader('Access-Control-Allow-Origin', allow);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  /* 双击本地文件（file://，Origin: null）访问本机服务时，Chrome 的私有网络访问要求这个头 */
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  return true;
+}
+
+/* ---------- 客户端 IP（反向代理后面要用 EC_TRUST_PROXY=1）---------- */
+function clientIP(req) {
+  if (TRUST_PROXY) {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (fwd) return fwd;
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+/* ---------- 问答限流 ---------- */
+function chatRateLimit(req, res) {
+  const ip = clientIP(req);
+  const now = Date.now();
+  const rec = chatHits.get(ip);
+  if (!rec || now - rec.start > CHAT_WINDOW) {
+    chatHits.set(ip, { start: now, count: 1 });
+    if (chatHits.size > 5000) chatHits.clear();
+    return true;
+  }
+  rec.count++;
+  if (rec.count > CHAT_LIMIT) {
+    const wait = Math.ceil((CHAT_WINDOW - (now - rec.start)) / 1000);
+    fail(res, 429, 'RATE_LIMITED', `提问太频繁，请 ${wait} 秒后再试`, null, { retryAfter: wait });
+    return false;
+  }
+  return true;
+}
+
+/* 健康检查：云平台存活探针用 */
+async function apiHealth(req, res) {
+  let users = 0, convs = 0;
+  try {
+    users = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+    convs = db.prepare('SELECT COUNT(*) AS c FROM conversations').get().c;
+  } catch (e) { /* 库还没建好 */ }
+  return sendJSON(res, 200, {
+    ok: true,
+    uptimeSeconds: Math.round(process.uptime()),
+    model: { provider: llm.config.provider, model: llm.config.model, hasKey: Boolean(llm.config.apiKey) },
+    db: { file: DB_FILE, users, conversations: convs },
+    sms: { mode: sms.config.mode, provider: sms.config.provider }
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const pathname = (() => {
+    try { return new URL(req.url, 'http://localhost').pathname; } catch { return '/'; }
+  })();
+
+  if (pathname.startsWith('/api/')) {
+    applyCors(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      return res.end();
+    }
+    const handler = ROUTES[`${req.method} ${pathname}`];
+    if (!handler) return fail(res, 404, 'NO_ROUTE', '接口不存在');
+    if (pathname === '/api/chat' && req.method === 'POST' && !chatRateLimit(req, res)) return;
+    try {
+      await handler(req, res);
+    } catch (e) {
+      console.error('[错误]', e);
+      if (!res.headersSent) fail(res, 500, 'SERVER_ERROR', '服务器错误，请查看服务日志');
+    }
+    return;
+  }
+  return serveStatic(req, res);
+});
+
+/* 空库时补演示账号（云端免费实例重启会清空磁盘） */
+seedDemoUsers();
+
+server.listen(PORT, HOST, () => {
+  const shown = HOST === '0.0.0.0' ? 'localhost' : HOST;
+  console.log('==============================================');
+  console.log('  EduClaw 服务已启动');
+  console.log(`  页面地址 : http://${shown}:${PORT}`);
+  console.log(`  监听     : ${HOST}:${PORT}`);
+  console.log(`  数据库   : ${DB_FILE}`);
+  console.log(`  验证码   : ${CODE_TTL / 60} 分钟内有效，${RESEND_COOLDOWN} 秒后可重发`);
+  console.log(`  短信通道 : ${sms.describe()}`);
+  console.log(`  模型通道 : ${llm.describe()}${llm.config.apiKey ? '' : '  ⚠ 未配置 API Key'}`);
+  console.log(`  跨域     : ${CORS_ORIGIN || '未开启（仅同源）'}`);
+  console.log(`  问答限流 : 每 IP ${CHAT_LIMIT} 次 / ${Math.round(CHAT_WINDOW / 60000)} 分钟`);
+  console.log('==============================================');
+
+  if (process.env.EC_OPEN === '1') {
+    const url = `http://${shown}:${PORT}`;
+    try {
+      const { spawn } = require('node:child_process');
+      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    } catch (e) {
+      console.log('请手动在浏览器打开：' + url);
+    }
+  }
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.error(`[错误] 端口 ${PORT} 已被占用：可能已经启动过了，直接用浏览器打开 http://${HOST}:${PORT} 即可。`);
+    console.error('       如需换端口：set EC_PORT=8788 && node server.js');
+  } else {
+    console.error('[错误]', e);
+  }
+  process.exitCode = 1;
+});
+
+/* 云平台停止实例时先优雅关闭 */
+function shutdown(signal) {
+  console.log(`[${signal}] 正在关闭…`);
+  try { db.close(); } catch (e) {}
+  process.exit(0);
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+/* 兜底：任何未捕获异常都记录下来，避免进程静默退出把服务搞挂 */
+process.on('uncaughtException', (e) => {
+  console.error('[未捕获异常]', e && e.stack ? e.stack : e);
+});
+process.on('unhandledRejection', (e) => {
+  console.error('[未处理的 Promise 拒绝]', e && e.stack ? e.stack : e);
+});
