@@ -1113,6 +1113,76 @@
   html[data-theme="dark"] .mm-node.d0{background:linear-gradient(150deg,#8b73c9,#6f58b0);color:#fff;border-color:transparent}
   html[data-theme="dark"] .mm-node.d2{background:#221d2f;color:#cfc9da}
   html[data-theme="dark"] .mm-legend i{color:#9a92ab;background:#262133}
+
+  /* ================= 智学助教（外部后端） ================= */
+  .rail-zx{position:relative}
+  .zx-dot{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;
+    background:#c8c2d2;box-shadow:0 0 0 2px rgba(255,255,255,.92);transition:background .2s ease}
+  .zx-dot.ok{background:#4c9a72}
+  .zx-dot.bad{background:#e0667d}
+  .zx-dot.wait{background:#d8a24a}
+  html[data-theme="dark"] .zx-dot{box-shadow:0 0 0 2px rgba(23,20,31,.95)}
+  .mm-sep{height:1px;background:rgba(64,44,86,.09);margin:5px 8px}
+  html[data-theme="dark"] .mm-sep{background:rgba(255,255,255,.1)}
+  .model-menu button[data-engine]{color:#7a6a92}
+  html[data-theme="dark"] .model-menu button[data-engine]{color:#b3abc2}
+  .fx-card.slim{inset:7vh 11vw}
+  @media (max-width:900px){.fx-card.slim{inset:3vh 3vw}}
+  .zx-body{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff}
+  html[data-theme="dark"] .zx-body{background:#1e1a29}
+  .zx-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;
+    border-bottom:1px solid rgba(64,44,86,.07);flex:0 0 auto}
+  html[data-theme="dark"] .zx-bar{border-bottom-color:rgba(255,255,255,.07)}
+  .zx-input{flex:1;min-width:180px;font-family:inherit;font-size:13px;color:#2f2a38;background:#fff;
+    border:1px solid rgba(64,44,86,.12);border-radius:10px;padding:9px 11px;outline:0;
+    transition:border-color .16s ease,box-shadow .16s ease}
+  .zx-input:focus{border-color:rgba(123,99,184,.55);box-shadow:0 0 0 3px rgba(139,115,201,.14)}
+  .zx-input::placeholder{color:#b3adba}
+  html[data-theme="dark"] .zx-input{background:#262133;border-color:rgba(255,255,255,.1);color:#ece8f4}
+  html[data-theme="dark"] .zx-input::placeholder{color:#7d7489}
+  .zx-btn{border:1px solid rgba(64,44,86,.12);background:#fff;border-radius:10px;padding:9px 13px;
+    font-size:12.5px;color:#5a5266;cursor:pointer;font-family:inherit;transition:.16s ease}
+  .zx-btn:hover{background:#faf7fe;border-color:rgba(123,99,184,.34);color:#4a3f6b}
+  .zx-btn.primary{border:0;color:#fff;background:linear-gradient(160deg,#8b73c9,#6f58b0);
+    box-shadow:0 12px 22px -16px rgba(111,88,176,.9)}
+  .zx-btn.primary:hover{color:#fff;transform:translateY(-1px)}
+  .zx-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  html[data-theme="dark"] .zx-btn{background:#262133;border-color:rgba(255,255,255,.1);color:#cfc9da}
+  html[data-theme="dark"] .zx-btn:hover{background:#2c2540}
+  html[data-theme="dark"] .zx-btn.primary{background:linear-gradient(160deg,#8b73c9,#6f58b0);color:#fff;border-color:transparent}
+  .zx-md{flex:1;min-height:0;overflow:auto;padding:18px 20px 26px;font-size:13px;line-height:1.72;color:#3a3546}
+  html[data-theme="dark"] .zx-md{color:#d9d3e6}
+  .zx-md::-webkit-scrollbar{width:9px}
+  .zx-md::-webkit-scrollbar-thumb{background:rgba(120,96,150,.18);border-radius:8px}
+  html[data-theme="dark"] .zx-md::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)}
+  .zx-md h2{font-size:14.5px;margin:16px 0 8px;padding-left:9px;border-left:3px solid #8b73c9;line-height:1.5}
+  .zx-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .zx-chip{font-size:10.5px;padding:2px 9px;border-radius:20px;background:rgba(139,115,201,.13);color:#6f58b0}
+  .zx-chip.t{background:rgba(91,155,213,.14);color:#3f7cae}
+  .zx-chip.x{background:rgba(90,168,143,.14);color:#3f8a70}
+  html[data-theme="dark"] .zx-chip{background:rgba(160,138,206,.2);color:#c9b6f5}
+  html[data-theme="dark"] .zx-chip.t{background:rgba(91,155,213,.2);color:#9dc6e8}
+  html[data-theme="dark"] .zx-chip.x{background:rgba(90,168,143,.2);color:#94d6bb}
+  .zx-wait{display:flex;align-items:center;gap:9px;color:#8f87a0;font-size:12.5px;margin:0}
+  .zx-wait em{font-style:normal;color:#7b63b8;font-variant-numeric:tabular-nums}
+  .zx-spin{width:13px;height:13px;border-radius:50%;border:2px solid rgba(139,115,201,.28);
+    border-top-color:#8b73c9;display:inline-block;animation:zxspin .8s linear infinite}
+  @keyframes zxspin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.zx-spin{animation:none}}
+  .zx-thumb{width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid rgba(64,44,86,.12)}
+  .zx-q{background:rgba(91,155,213,.08);border-left:3px solid #5b9bd5;border-radius:0 10px 10px 0;
+    padding:10px 12px;margin:0 0 14px;font-size:12.5px;line-height:1.7;color:#455a6e;white-space:pre-wrap}
+  html[data-theme="dark"] .zx-q{background:rgba(91,155,213,.12);color:#b8d3e8}
+  .zx-mm{margin:4px 0 12px}
+  .zx-src{margin-top:14px}
+  .zx-src summary{cursor:pointer;font-size:11.5px;color:#8b8398}
+  .zx-src pre{margin-top:8px;font-size:11.5px;background:#f7f4fb;border:1px solid rgba(64,44,86,.1);
+    border-radius:10px;padding:10px 12px;overflow:auto;color:#514b58}
+  html[data-theme="dark"] .zx-src pre{background:#211c2c;border-color:rgba(255,255,255,.08);color:#d9d3e6}
+  .zx-tile{border-color:rgba(91,155,213,.22)}
+  .zx-tile .t-ico{background:linear-gradient(160deg,#e8f1fb,#f1ecfb);color:#4a86b8}
+  html[data-theme="dark"] .zx-tile{border-color:rgba(91,155,213,.28)}
+  html[data-theme="dark"] .zx-tile .t-ico{background:linear-gradient(160deg,#26313f,#2b2440);color:#9dc6e8}
 </style>
 </head>
 <body>
@@ -1442,6 +1512,10 @@
     <button class="rail-btn" data-panel="files" title="课件库" aria-label="课件库" aria-controls="drawer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2.5h5.5A2.5 2.5 0 0 1 20 10v6.5A2.5 2.5 0 0 1 17.5 19H6.5A2.5 2.5 0 0 1 4 16.5v-9z"/></svg>
     </button>
+    <button class="rail-btn rail-zx" data-panel="zhixue" title="智学助教后端" aria-label="智学助教后端" aria-controls="drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 14.4l4.8-4.8"/><path d="M11.2 7.2l1.7-1.7a3.7 3.7 0 1 1 5.2 5.2l-1.7 1.7"/><path d="M12.8 16.8l-1.7 1.7a3.7 3.7 0 0 1-5.2-5.2l1.7-1.7"/></svg>
+      <span class="zx-dot" id="zxDot" title="智学助教后端状态"></span>
+    </button>
     <div class="sep"></div>
     <button class="rail-btn" data-panel="settings" title="设置" aria-label="设置" aria-controls="drawer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
@@ -1505,6 +1579,9 @@
               <button type="button" data-model="专家" class="on">专家<span class="tick">✓</span></button>
               <button type="button" data-model="通用">通用<span class="tick">✓</span></button>
               <button type="button" data-model="快速">快速<span class="tick">✓</span></button>
+              <div class="mm-sep" role="separator"></div>
+              <button type="button" data-engine="glm" class="on">智谱 GLM<span class="tick">✓</span></button>
+              <button type="button" data-engine="zx">智学助教<span class="tick">✓</span></button>
             </div>
           </div>
 
@@ -1719,8 +1796,18 @@
   });
   Array.prototype.forEach.call(pick.querySelectorAll('.model-menu button'), function (b) {
     b.addEventListener('click', function () {
+      var eng = b.getAttribute('data-engine');
+      if (eng) {                                   /* 引擎：智谱 GLM / 智学助教 */
+        if (window.__ecZX && typeof window.__ecZX.setEngine === 'function') window.__ecZX.setEngine(eng);
+        pick.classList.remove('open');
+        modelBtn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      if (window.__ecZX && typeof window.__ecZX.setEngine === 'function') window.__ecZX.setEngine('glm', true);
       modelLabel.textContent = b.getAttribute('data-model');
-      Array.prototype.forEach.call(pick.querySelectorAll('.model-menu button'), function (x) { x.classList.remove('on'); });
+      Array.prototype.forEach.call(pick.querySelectorAll('.model-menu button'), function (x) {
+        if (!x.getAttribute('data-engine')) x.classList.remove('on');
+      });
       b.classList.add('on');
       pick.classList.remove('open');
       modelBtn.setAttribute('aria-expanded', 'false');
@@ -1730,7 +1817,10 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pick.classList.remove('open'); });
 
   /* 附件 / 语音 / 更多 / 案例 */
-  document.getElementById('plusBtn').addEventListener('click', function () { say('演示页面：这里可以上传课件、试卷或图片'); });
+  document.getElementById('plusBtn').addEventListener('click', function () {
+    if (window.__ecZX && typeof window.__ecZX.open === 'function') { window.__ecZX.open('image'); return; }
+    say('演示页面：这里可以上传课件、试卷或图片');
+  });
   document.getElementById('micBtn').addEventListener('click', function () { say('演示页面：语音输入尚未接入'); });
   document.getElementById('moreLink').addEventListener('click', function (e) { e.preventDefault(); say('演示页面：更多教育案例'); });
 
@@ -3174,6 +3264,7 @@
 
   function streamAnswer() {
     var target = addMsg('bot');
+    if (window.__ecZX && window.__ecZX.enabled()) { zxAnswer(target); return; }
     var full = '';
     var ctrl = new AbortController();
     state.ctrl = ctrl;
@@ -3345,6 +3436,61 @@
     });
   }
 
+  /* ---------- 智学助教引擎作答（非流式：带策略 / 工具标签） ---------- */
+  function lastUserText() {
+    for (var i = state.messages.length - 1; i >= 0; i--) {
+      if (state.messages[i] && state.messages[i].role === 'user') return state.messages[i].content;
+    }
+    return '';
+  }
+  function zxChips(r) {
+    var html = '<div class="zx-meta"><span class="zx-chip">智学助教</span>';
+    if (r && r.strategy) html += '<span class="zx-chip t">' + esc(r.strategy) + '</span>';
+    ((r && r.tools_used) || []).forEach(function (t) { html += '<span class="zx-chip x">🔧 ' + esc(t) + '</span>'; });
+    ((r && r.retrieved_entities) || []).slice(0, 6).forEach(function (t) { html += '<span class="zx-chip">' + esc(t) + '</span>'; });
+    return html + '</div>';
+  }
+  function zxAnswer(target) {
+    if (!window.__ecZX) { finishBot(target, '智学助教模块没有加载成功，刷新页面再试。'); return; }
+    var q = lastUserText();
+    if (!q) { finishBot(target, '没拿到你的问题，重新输入一次。'); return; }
+
+    setStreaming(true);
+    var ignored = false;
+    state.ctrl = { abort: function () { ignored = true; setStreaming(false); } };
+
+    var t0 = Date.now();
+    target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>智学助教思考中…<em>0s</em></p>';
+    scrollBottom();
+    var tick = setInterval(function () {
+      var em = target.mdEl.querySelector('em');
+      if (em) em.textContent = Math.round((Date.now() - t0) / 1000) + 's';
+    }, 400);
+
+    window.__ecZX.chat(q).then(function (r) {
+      clearInterval(tick);
+      if (ignored) return;
+      setStreaming(false);
+      var txt = (r && r.answer) || '';
+      target.mdEl.innerHTML = zxChips(r) + renderMarkdown(txt || '（后端没有返回内容）');
+      target.el.dataset.content = txt;
+      var tools = target.el.querySelector('.msg-tools');
+      if (tools) tools.classList.add('always');
+      if (txt) state.messages.push({ role: 'assistant', content: txt });
+      scrollBottom();
+      say('智学助教已作答 · 策略：' + ((r && r.strategy) || '未知') + ' · 用时 ' + Math.round((Date.now() - t0) / 1000) + 's');
+    }).catch(function (e) {
+      clearInterval(tick);
+      if (ignored) return;
+      setStreaming(false);
+      target.mdEl.innerHTML = '<p class="err-line">❌ 智学助教调用失败：' + esc((e && e.message) || '未知错误') + '</p>' +
+        '<p style="color:#8f87a0;font-size:12px">左侧「智学助教后端」面板里可以检查连接、换地址或重置会话。</p>';
+      var tools2 = target.el.querySelector('.msg-tools');
+      if (tools2) tools2.classList.add('always');
+      say('智学助教调用失败：' + ((e && e.message) || ''));
+    });
+  }
+
   function regenerate() {
     if (state.streaming) return;
     while (state.messages.length && state.messages[state.messages.length - 1].role === 'assistant') state.messages.pop();
@@ -3361,7 +3507,10 @@
     if (state.streaming) { stop(); return; }
     enterChat();
 
-    if (window.EC && window.EC.offline) {
+    /* 走智学助教引擎时，不依赖本地后端/模型探测 */
+    var zxOn = !!(window.__ecZX && window.__ecZX.enabled());
+
+    if (!zxOn && window.EC && window.EC.offline) {
       addMsg('user', text);
       state.messages.push({ role: 'user', content: text });
       task.value = '';
@@ -3378,7 +3527,7 @@
       return;
     }
 
-    if (!state.ready) {
+    if (!zxOn && !state.ready) {
       /* 还没探测完/未就绪：先把问题显示出来，等探测结果再决定是作答还是给指引 */
       addMsg('user', text);
       state.messages.push({ role: 'user', content: text });
@@ -3587,7 +3736,9 @@
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v14M6 13l6 6 6-6"/></svg>',
     theme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A8 8 0 0 1 10.5 4a8.2 8.2 0 1 0 9.5 9.5z"/></svg>',
     plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></svg>',
-    mind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>'
+    mind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>',
+    plug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9.6 14.4l4.8-4.8"/><path d="M11.2 7.2l1.7-1.7a3.7 3.7 0 1 1 5.2 5.2l-1.7 1.7"/><path d="M12.8 16.8l-1.7 1.7a3.7 3.7 0 0 1-5.2-5.2l1.7-1.7"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg>'
   };
   function ic(name) { return '<span class="r-ic">' + (ICON[name] || ICON.doc) + '</span>'; }
 
@@ -3663,20 +3814,78 @@
               '<b>' + c[0] + '</b><span>' + c[1] + '</span></button>';
           }).join('') + '</div>';
 
+        function zxTile(name, sub, icon, key) {
+          return '<button class="pn-tile zx-tile" data-act="zx" data-zx="' + key + '">' +
+            '<span class="t-ico">' + (ICON[icon] || ICON.doc) + '</span>' +
+            '<b>' + name + '</b><span>' + sub + '</span></button>';
+        }
+        var zxHtml = '<p class="pn-label">智学助教后端（外部 Agent 接口）</p>' +
+          '<div class="pn-grid">' +
+            zxTile('智学问答', '概念 / 例题 / 代码实验', 'plug', 'ask') +
+            zxTile('拍照传题', '传张照片就讲解', 'camera', 'image') +
+            zxTile('导图生成', 'Mermaid 结构图', 'mind', 'mind') +
+            zxTile('重置会话', '清空后端会话记忆', 'plus', 'reset') +
+          '</div>';
+
         /* 没登录就不猜身份：只给通用功能 + 登录入口 */
         if (!u) {
           return hero +
             '<div class="pn-row" data-act="goto-login">' + ic('user') +
             '<span class="r-tx"><b>登录后解锁专属功能</b><span>老师有「教案生成」，学生有「思维导图生成」</span></span>' +
-            '<span class="tag now">去登录</span></div>' + commonHtml;
+            '<span class="tag now">去登录</span></div>' + commonHtml + zxHtml;
         }
 
         return hero +
           '<p class="pn-label">' + (isT ? '老师专属' : '学生专属') + '</p>' +
           '<div class="pn-grid">' + (isT ? teach : learn).map(tile).join('') + '</div>' +
-          commonHtml +
+          commonHtml + zxHtml +
           '<p class="pn-note">带「专属」标记的功能会打开独立工作台直接生成成品；其余功能会把任务填进输入框，确认后交给 EduClaw。</p>';
       }
+    },
+
+    /* 智学助教（外部后端） */
+    zhixue: {
+      ico: 'plug', title: '智学助教后端',
+      sub: function () {
+        var zx = window.__ecZX;
+        return zx ? (zx.enabled() ? '已接管主对话 · 外部 Agent 接口' : '外部 Agent 接口 · Neo4j 图谱 + 工具链') : '外部 Agent 接口';
+      },
+      render: function () {
+        var zx = window.__ecZX || {};
+        var on = typeof zx.enabled === 'function' && zx.enabled();
+        var sidTxt = typeof zx.sessionShort === 'function' ? zx.sessionShort() : '—';
+        return '<div class="kpi" id="zxHealthBox" style="padding:12px"><div class="kv"><span>连接状态</span><b>检测中…</b></div></div>' +
+          '<p class="pn-label">会话</p>' +
+          '<div class="pn-row static">' + ic('user') +
+            '<span class="r-tx"><b>会话 ID</b><span id="zxSidText">' + sidTxt + '</span></span>' +
+            '<span class="tag" data-act="zx-copy-sid">复制</span></div>' +
+          '<p class="pn-label">这个后端能做什么</p>' +
+          '<div class="pn-row" data-act="zx" data-zx="ask">' + ic('doc') +
+            '<span class="r-tx"><b>文字问答</b><span>概念问答 · 习题讲解 · 代码实验 · 章节总结</span></span>' +
+            '<span class="tag now">提问</span></div>' +
+          '<div class="pn-row" data-act="zx" data-zx="image">' + ic('camera') +
+            '<span class="r-tx"><b>拍照传题</b><span>上传题目照片，OCR 识别后讲解</span></span>' +
+            '<span class="tag">上传</span></div>' +
+          '<div class="pn-row" data-act="zx" data-zx="mind">' + ic('mind') +
+            '<span class="r-tx"><b>思维导图</b><span>给个知识点，返回 Mermaid 并画成图</span></span>' +
+            '<span class="tag">生成</span></div>' +
+          '<div class="pn-row" data-act="zx" data-zx="reset">' + ic('plus') +
+            '<span class="r-tx"><b>重置会话</b><span>清空后端对这个会话的记忆</span></span>' +
+            '<span class="tag">清空</span></div>' +
+          '<p class="pn-label">主对话引擎</p>' +
+          '<div class="pn-row" data-act="zx-engine" data-engine="' + (on ? 'glm' : 'zx') + '">' + ic('spark') +
+            '<span class="r-tx"><b>' + (on ? '智学助教（已接管）' : '智谱 GLM（默认）') + '</b><span>' +
+            (on ? '点一下切回本地智谱 GLM + 工具调用' : '点一下让主对话改走智学助教后端') + '</span></span>' +
+            '<span class="sw' + (on ? ' on' : '') + '"><i></i></span></div>' +
+          '<div class="pn-actions">' +
+            '<button class="pn-btn" data-act="zx-recheck">重新检测</button>' +
+            '<button class="pn-btn" data-act="zx-docs">打开后端接口文档</button>' +
+            '<button class="pn-btn" data-act="zx-set-base">改后端地址</button>' +
+          '</div>' +
+          '<p class="pn-note">两套引擎各管一摊：智学助教走课程知识图谱（数据结构 / 算法）与拍照讲题；智谱 GLM 带工具调用、会话入库。地址：' +
+            (typeof zx.base === 'function' ? zx.base() : '') + '</p>';
+      },
+      after: function () { if (window.__ecZX) window.__ecZX.paintHealth(); }
     },
 
     /* 教学助手 / 模式切换 */
@@ -3932,6 +4141,7 @@
     say('已填入任务，确认后按 Enter 交给 EduClaw');
   }
   function setMode(mode) {
+    if (window.__ecZX && typeof window.__ecZX.setEngine === 'function') window.__ecZX.setEngine('glm', true);
     var label = $('modelLabel');
     if (label) label.textContent = mode;
     [].forEach.call(document.querySelectorAll('#modelPick .model-menu button'), function (b) {
@@ -3963,6 +4173,33 @@
     var act = el.getAttribute('data-act');
 
     if (act === 'fill') { fillTask(el.getAttribute('data-task') || ''); return; }
+    if (act === 'zx') {
+      var zk = el.getAttribute('data-zx');
+      closePanel();
+      if (window.__ecZX && typeof window.__ecZX.open === 'function') window.__ecZX.open(zk);
+      return;
+    }
+    if (act === 'zx-engine') {
+      if (window.__ecZX) window.__ecZX.setEngine(el.getAttribute('data-engine'));
+      openPanel('zhixue');
+      return;
+    }
+    if (act === 'zx-copy-sid') { if (window.__ecZX) window.__ecZX.copySid(); return; }
+    if (act === 'zx-recheck') { if (window.__ecZX) window.__ecZX.paintHealth(); say('正在重新检测智学助教后端…'); return; }
+    if (act === 'zx-docs') {
+      var zbase = (window.__ecZX && window.__ecZX.base && window.__ecZX.base()) || '';
+      if (zbase) window.open(zbase + '/docs', '_blank');
+      else say('还没配置后端地址');
+      return;
+    }
+    if (act === 'zx-set-base') {
+      var zb = window.prompt('智学助教后端地址（Base URL）', (window.__ecZX && window.__ecZX.base && window.__ecZX.base()) || '');
+      if (zb === null) return;
+      if (window.__ecZX) window.__ecZX.setBase(String(zb).trim());
+      openPanel('zhixue');
+      say('后端地址已更新');
+      return;
+    }
     if (act === 'feature') {
       var fk = el.getAttribute('data-feature');
       closePanel();
@@ -4528,6 +4765,546 @@
 
   /* 对外 */
   window.__ecFeature = { open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; } };
+  /* 给外部模块（智学助教 Mermaid 导图）复用同一套画布与 Markdown 渲染 */
+  window.__ecMind = { render: renderMindMap, fromOutline: parseOutline, md: mdToHtml };
+})();
+</script>
+
+<script>
+/* ================= 智学助教后端接入（外部 Agent 接口：/chat /chat/image /mindmap /reset /health） ================= */
+(function () {
+  'use strict';
+
+  var DEFAULT_BASE = 'https://static-mongoose-trilogy.ngrok-free.dev';
+  var K = { base: 'educlaw.zxBase', sid: 'educlaw.zxSession', engine: 'educlaw.zxEngine' };
+  var ICO = {
+    plug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 14.4l4.8-4.8"/><path d="M11.2 7.2l1.7-1.7a3.7 3.7 0 1 1 5.2 5.2l-1.7 1.7"/><path d="M12.8 16.8l-1.7 1.7a3.7 3.7 0 0 1-5.2-5.2l1.7-1.7"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg>',
+    mind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>'
+  };
+
+  function say(t) { if (typeof window.say === 'function') window.say(t); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function md(src) {
+    if (window.__ecMind && typeof window.__ecMind.md === 'function') return window.__ecMind.md(src);
+    return '<pre style="white-space:pre-wrap">' + esc(src) + '</pre>';
+  }
+  function read(k) { try { return localStorage.getItem(K[k]); } catch (e) { return null; } }
+  function write(k, v) {
+    try { v == null ? localStorage.removeItem(K[k]) : localStorage.setItem(K[k], v); } catch (e) {}
+  }
+
+  /* ---------------- 配置 / 会话 ---------------- */
+  function base() { return (read('base') || DEFAULT_BASE).replace(/\/+$/, ''); }
+  function setBase(u) { write('base', String(u || '').trim() || DEFAULT_BASE); }
+  function uuid() {
+    if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return 'zx-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  function session() {
+    var s = read('sid');
+    if (!s) { s = uuid(); write('sid', s); }
+    return s;
+  }
+  function sessionShort() {
+    var s = session();
+    return s.length > 14 ? s.slice(0, 8) + '…' + s.slice(-4) : s;
+  }
+
+  /* ---------------- 请求封装 ---------------- */
+  function rawReq(path, opts) {
+    var headers = { 'ngrok-skip-browser-warning': 'true' };
+    var body;
+    if (opts.form) body = opts.form;
+    else if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(opts.body);
+    }
+    var ctrl = new AbortController();
+    var ms = opts.timeout || 120000;
+    var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms);
+
+    return fetch(base() + path, {
+      method: opts.method || (body ? 'POST' : 'GET'),
+      headers: headers,
+      body: body,
+      signal: ctrl.signal
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        clearTimeout(timer);
+        var ct = res.headers.get('content-type') || '';
+        if (ct.indexOf('json') < 0 && /^\s*<(!doctype|html)/i.test(txt.slice(0, 200))) {
+          throw new Error('拿到的是 HTML 而不是 JSON（多半被 ngrok 提示页拦了）：确认请求头 ngrok-skip-browser-warning 已带上');
+        }
+        var data = {};
+        if (txt) {
+          try { data = JSON.parse(txt); } catch (e) {
+            throw new Error('返回不是合法 JSON：' + txt.slice(0, 120));
+          }
+        }
+        if (!res.ok) {
+          var d = data && data.detail;
+          var msg = (typeof d === 'string' ? d : (d ? JSON.stringify(d) : '')) || (data && data.error) || ('HTTP ' + res.status);
+          throw new Error(msg);
+        }
+        return data;
+      });
+    }, function (e) {
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') {
+        throw new Error('请求超时（>' + Math.round(ms / 1000) + 's）：后端可能在冷启动或模型还在推理');
+      }
+      var err = new Error('连不上后端：' + ((e && e.message) || '网络错误'));
+      err.network = true;
+      throw err;
+    });
+  }
+  /* 这个后端的隧道偶尔抽风（Failed to fetch），网络层失败自动重试一次 */
+  function req(path, opts) {
+    opts = opts || {};
+    var left = opts.netRetry === undefined ? 1 : opts.netRetry;
+    function once(n) {
+      return rawReq(path, opts).catch(function (e) {
+        if (n > 0 && e && e.network) {
+          return new Promise(function (r) { setTimeout(r, 900); }).then(function () { return once(n - 1); });
+        }
+        throw e;
+      });
+    }
+    return once(left);
+  }
+
+  function health() { return req('/health', { timeout: 12000 }); }
+  function chat(text) { return req('/chat', { body: { session_id: session(), text: String(text) } }); }
+  function mindmap(topic) { return req('/mindmap', { body: { topic: String(topic), session_id: session() } }); }
+  function reset() { return req('/reset', { body: { session_id: session(), text: '' }, timeout: 30000 }); }
+  function sendImage(file) {
+    var fd = new FormData();
+    fd.append('session_id', session());
+    fd.append('file', file, file && file.name ? file.name : 'photo.jpg');
+    return req('/chat/image', { form: fd, timeout: 180000 });
+  }
+
+  /* ---------------- 引擎开关 ---------------- */
+  var lastMode = '专家';
+  function enabled() { return read('engine') === 'zx'; }
+  function ticks() {
+    var menu = document.querySelector('#modelPick .model-menu');
+    if (!menu) return;
+    [].forEach.call(menu.querySelectorAll('button[data-engine]'), function (b) {
+      b.classList.toggle('on', (b.getAttribute('data-engine') === 'zx') === enabled());
+    });
+  }
+  function setEngine(which, keepLabel) {
+    var target = which === 'zx' ? 'zx' : 'glm';
+    var label = document.getElementById('modelLabel');
+    if (target === 'zx') {
+      if (!enabled()) {
+        if (label && label.textContent.trim() && label.textContent.trim() !== '智学助教') {
+          lastMode = label.textContent.trim();
+        }
+        write('engine', 'zx');
+        if (label) label.textContent = '智学助教';
+        say('主对话已切到「智学助教」后端');
+      }
+    } else {
+      write('engine', 'glm');
+      if (!keepLabel && label) label.textContent = lastMode || '专家';
+      if (!keepLabel) say('主对话已切回「智谱 GLM」');
+    }
+    ticks();
+  }
+
+  /* ---------------- 健康检查 / 状态点 ---------------- */
+  function dot(stateName, tip) {
+    var d = document.getElementById('zxDot');
+    if (!d) return;
+    d.className = 'zx-dot' + (stateName ? ' ' + stateName : '');
+    d.title = tip || '智学助教后端状态';
+  }
+  function paintHealth() {
+    var box = document.getElementById('zxHealthBox');
+    var t0 = Date.now();
+    dot('wait', '检测中…');
+    if (box) box.innerHTML = '<div class="kv"><span>连接状态</span><b>检测中…</b></div>';
+
+    /* 这个后端偶尔会抽风（单 worker + 模型占着），所以失败重试 2 次再报错 */
+    function attempt(left) {
+      return health().then(function (r) { return r; }, function (e) {
+        if (left > 0) {
+          return new Promise(function (res) { setTimeout(res, 500); }).then(function () { return attempt(left - 1); });
+        }
+        throw e;
+      });
+    }
+    attempt(2).then(function (r) {
+      var ms = Date.now() - t0;
+      dot('ok', '智学助教后端正常（' + ms + ' ms）');
+      if (box && box.isConnected) {
+        box.innerHTML =
+          '<div class="kv"><span>连接状态</span><b style="color:#4c9a72">正常 · ' + ms + ' ms</b></div>' +
+          '<div class="kv"><span>健康检查</span><b>' + esc((r && r.status) || 'ok') + '</b></div>' +
+          '<div class="kv"><span>接口地址</span><b style="word-break:break-all">' + esc(base()) + '</b></div>';
+      }
+    }).catch(function (e) {
+      dot('bad', '连不上：' + (e && e.message ? e.message : ''));
+      if (box && box.isConnected) {
+        box.innerHTML =
+          '<div class="kv"><span>连接状态</span><b style="color:#c05a6b">失败（已重试 3 次）</b></div>' +
+          '<div class="kv"><span>原因</span><b style="word-break:break-all">' + esc((e && e.message) || '') + '</b></div>';
+      }
+    });
+  }
+  function copySid() {
+    var s = session();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s).then(function () { say('会话 ID 已复制：' + s.slice(0, 8) + '…'); },
+        function () { say('会话 ID：' + s); });
+    } else say('会话 ID：' + s);
+  }
+
+  /* ---------------- Mermaid → 树 ---------------- */
+  function mmLabel(raw) {
+    var s = String(raw || '').trim();
+    s = s.replace(/^(root|ROOT)\s*/, '');
+    s = s.replace(/^[-*+•·]\s*/, '');        /* 有的返回里节点前面带列表符号 */
+    s = s.replace(/^\(\(([\s\S]*)\)\)$/, '$1')
+      .replace(/^\{\{([\s\S]*)\}\}$/, '$1')
+      .replace(/^\(([\s\S]*)\)$/, '$1')
+      .replace(/^\[([\s\S]*)\]$/, '$1')
+      .replace(/^\{([\s\S]*)\}$/, '$1')
+      .replace(/^[-*+•·]\s*/, '');
+    return s.replace(/^["'`]+|["'`]+$/g, '').trim();
+  }
+  function mindmapTree(lines) {
+    var items = [], indents = [];
+    lines.forEach(function (raw) {
+      if (!raw.trim() || /^\s*mindmap\s*$/i.test(raw) || /^\s*%%/.test(raw)) return;
+      var ind = raw.match(/^(\s*)/)[1].replace(/\t/g, '    ').length;
+      var txt = mmLabel(raw);
+      if (!txt) return;
+      items.push({ ind: ind, text: txt });
+      if (indents.indexOf(ind) < 0) indents.push(ind);
+    });
+    if (!items.length) return null;
+    indents.sort(function (a, b) { return a - b; });
+    var root = { text: items[0].text, children: [] };
+    var stack = [{ node: root, d: indents.indexOf(items[0].ind) }];
+    items.slice(1).forEach(function (it) {
+      var d = indents.indexOf(it.ind);
+      while (stack.length > 1 && stack[stack.length - 1].d >= d) stack.pop();
+      var parent = stack[stack.length - 1].node;
+      var node = { text: it.text, children: [] };
+      parent.children.push(node);
+      stack.push({ node: node, d: d });
+    });
+    return root;
+  }
+  function nodeOf(tok) {
+    var m = String(tok || '').trim().match(/^([A-Za-z0-9_\u4e00-\u9fa5]+)\s*(?:[\(\[\{]{1,3}([^\)\]\}]*)[\)\]\}]{1,3})?$/);
+    if (!m) return null;
+    return { id: m[1], text: String(m[2] || m[1]).replace(/^["'`]+|["'`]+$/g, '').trim() };
+  }
+  function graphTree(lines) {
+    var map = {}, order = [], edges = [];
+    function add(n) {
+      if (!n) return;
+      if (!map[n.id]) { map[n.id] = { id: n.id, text: n.text || n.id, children: [], parents: [] }; order.push(map[n.id]); }
+      else if (n.text && map[n.id].text === map[n.id].id) map[n.id].text = n.text;
+    }
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line || /^\s*(graph|flowchart)\b/i.test(line) || /%%/.test(line)) return;
+      var chain = line.split(/\s*(?:-->|---|==>|-\.->)\s*/).map(nodeOf);
+      chain.forEach(add);
+      for (var i = 0; i + 1 < chain.length; i++) {
+        if (chain[i] && chain[i + 1]) edges.push([chain[i].id, chain[i + 1].id]);
+      }
+    });
+    if (!order.length) return null;
+    edges.forEach(function (e) {
+      var a = map[e[0]], b = map[e[1]];
+      if (!a || !b) return;
+      b.parents.push(a.id);
+      if (b.parents.length === 1) a.children.push(b);
+    });
+    var roots = order.filter(function (n) { return !n.parents.length; });
+    if (!roots.length) roots = [order[0]];
+    if (roots.length === 1) return roots[0];
+    return { text: '导图', children: roots };
+  }
+  function treeFromMermaid(src) {
+    var lines = String(src || '').replace(/\r/g, '').split('\n');
+    var isMind = lines.some(function (l) { return /^\s*mindmap\s*$/i.test(l); });
+    return isMind ? mindmapTree(lines) : graphTree(lines);
+  }
+
+  /* ---------------- 浮层 UI ---------------- */
+  var ui = null;
+  var st = { kind: 'ask', file: null, busy: false, tick: null, t0: 0 };
+
+  function ensureOv() {
+    if (ui) return ui;
+    var wrap = document.createElement('div');
+    wrap.className = 'fx';
+    wrap.innerHTML =
+      '<div class="fx-mask" data-zx="close"></div>' +
+      '<div class="fx-card slim" role="dialog" aria-modal="true">' +
+        '<div class="fx-head">' +
+          '<span class="fx-ico" data-zx="ico"></span>' +
+          '<span class="fx-tt"><b data-zx="title"></b><span data-zx="sub"></span></span>' +
+          '<button class="fx-x" data-zx="close" aria-label="关闭">×</button>' +
+        '</div>' +
+        '<div class="zx-body">' +
+          '<div class="zx-bar" data-zx="bar"></div>' +
+          '<div class="zx-md md" data-zx="box"></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    ui = {
+      wrap: wrap,
+      ico: wrap.querySelector('[data-zx="ico"]'),
+      title: wrap.querySelector('[data-zx="title"]'),
+      sub: wrap.querySelector('[data-zx="sub"]'),
+      bar: wrap.querySelector('[data-zx="bar"]'),
+      box: wrap.querySelector('[data-zx="box"]')
+    };
+    wrap.addEventListener('click', onOvClick);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && wrap.classList.contains('on')) closeOv();
+    });
+    return ui;
+  }
+  function closeOv() {
+    if (!ui) return;
+    clearInterval(st.tick);
+    st.busy = false;
+    ui.wrap.classList.remove('on');
+    document.body.style.overflow = '';
+  }
+  function onOvClick(e) {
+    var el = (e.target && e.target.closest) ? e.target.closest('[data-zx]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-zx');
+    if (act === 'close') { closeOv(); return; }
+    if (act === 'ask') { runAsk(); return; }
+    if (act === 'mind') { runMind(); return; }
+    if (act === 'pick') { var f = ui.wrap.querySelector('#zxFile'); if (f) f.click(); return; }
+    if (act === 'upload') { runImage(); return; }
+    if (act === 'retry') {
+      if (st.kind === 'ask') runAsk();
+      else if (st.kind === 'mind') runMind();
+      else if (st.kind === 'image') runImage();
+      return;
+    }
+  }
+  function chips(r) {
+    var h = '<div class="zx-meta"><span class="zx-chip">智学助教</span>';
+    if (r && r.strategy) h += '<span class="zx-chip t">' + esc(r.strategy) + '</span>';
+    ((r && r.tools_used) || []).forEach(function (t) { h += '<span class="zx-chip x">🔧 ' + esc(t) + '</span>'; });
+    ((r && r.retrieved_entities) || []).slice(0, 6).forEach(function (t) { h += '<span class="zx-chip">' + esc(t) + '</span>'; });
+    return h + '</div>';
+  }
+  function startWait() {
+    st.busy = true;
+    st.t0 = Date.now();
+    ui.box.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>智学助教思考中…<em>0s</em></p>';
+    clearInterval(st.tick);
+    st.tick = setInterval(function () {
+      var em = ui.box.querySelector('em');
+      if (em) em.textContent = Math.round((Date.now() - st.t0) / 1000) + 's';
+    }, 400);
+    [].forEach.call(ui.wrap.querySelectorAll('.zx-btn.primary'), function (b) { b.disabled = true; });
+  }
+  function endWait() {
+    clearInterval(st.tick);
+    st.busy = false;
+    [].forEach.call(ui.wrap.querySelectorAll('.zx-btn.primary'), function (b) { b.disabled = false; });
+  }
+  function failed(e) {
+    endWait();
+    var retryLabel = st.kind === 'ask' ? '重新提问' : (st.kind === 'mind' ? '重新生成' : '重新上传');
+    ui.box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '调用失败') + '</p>' +
+      '<p class="fx-empty">排查顺序：① 这台电脑能上网吗 ② 后端地址对不对（左侧面板「改后端地址」）③ 后端的 <b>/docs</b> 能打开吗 ④ 点下面的按钮重试（这个后端的隧道偶尔抽风，通常重试一次就好）。</p>' +
+      '<p style="margin-top:12px"><button class="zx-btn primary" data-zx="retry">' + retryLabel + '</button></p>';
+    say('智学助教调用失败：' + ((e && e.message) || ''));
+  }
+  function okAgain(r) {
+    endWait();
+    say('智学助教返回完成 · 用时 ' + ((Date.now() - st.t0) / 1000).toFixed(1) + 's' +
+      (r && r.strategy ? ' · 策略：' + r.strategy : ''));
+  }
+
+  function open(kind) {
+    if (kind === 'reset') { doReset(); return; }
+    ensureOv();
+    st.kind = kind;
+    st.file = null;
+    st.busy = false;
+    ui.wrap.classList.add('on');
+    document.body.style.overflow = 'hidden';
+
+    if (kind === 'ask') {
+      ui.ico.innerHTML = ICO.plug;
+      ui.title.textContent = '智学问答';
+      ui.sub.textContent = '智学助教后端 · 概念问答 / 习题讲解 / 代码实验 / 章节总结';
+      ui.bar.innerHTML =
+        '<input class="zx-input" id="zxAsk" placeholder="例如：栈和队列有什么区别？" />' +
+        '<button class="zx-btn primary" data-zx="ask">提问</button>';
+      ui.box.innerHTML = '<p class="fx-empty">后端会自己判断这属于概念问答、习题讲解还是代码实验，' +
+        '<b>通常要 10~30 秒</b>才出结果（不是流式，请稍等）。</p>';
+      setTimeout(function () {
+        var i = ui.wrap.querySelector('#zxAsk');
+        if (i) { i.focus(); i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') runAsk(); }); }
+      }, 220);
+      return;
+    }
+
+    if (kind === 'mind') {
+      ui.ico.innerHTML = ICO.mind;
+      ui.title.textContent = '智学助教 · 思维导图';
+      ui.sub.textContent = '给个知识点，后端返回 Mermaid，这里直接画成图';
+      ui.bar.innerHTML =
+        '<input class="zx-input" id="zxMind" placeholder="例如：线性表 / 二叉树 / 排序算法" />' +
+        '<button class="zx-btn primary" data-zx="mind">生成导图</button>';
+      ui.box.innerHTML = '<p class="fx-empty">生成后可以看图形，也能展开 <b>Mermaid 源码</b> 复制到 mermaid.live 或 XMind。</p>';
+      setTimeout(function () {
+        var i = ui.wrap.querySelector('#zxMind');
+        if (i) { i.focus(); i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') runMind(); }); }
+      }, 220);
+      return;
+    }
+
+    if (kind === 'image') {
+      ui.ico.innerHTML = ICO.camera;
+      ui.title.textContent = '智学助教 · 拍照传题';
+      ui.sub.textContent = '上传题目照片 → OCR 识别 → 直接讲解';
+      ui.bar.innerHTML =
+        '<input type="file" id="zxFile" accept="image/*" capture="environment" hidden />' +
+        '<button class="zx-btn" data-zx="pick">选择图片 / 拍照</button>' +
+        '<span class="fx-tip" data-zx="picked">未选择图片</span>' +
+        '<button class="zx-btn primary" data-zx="upload" disabled>上传并讲解</button>';
+      ui.box.innerHTML = '<p class="fx-empty">支持 jpg / png。<b>手机</b>上点「选择图片 / 拍照」会直接调相机；识别 + 讲解通常 10~30 秒。</p>';
+      var fi = ui.wrap.querySelector('#zxFile');
+      if (fi) {
+        fi.addEventListener('change', function () {
+          var f = fi.files && fi.files[0];
+          st.file = f || null;
+          var slot = ui.wrap.querySelector('[data-zx="picked"]');
+          var up = ui.wrap.querySelector('[data-zx="upload"]');
+          if (!f) {
+            if (slot) slot.textContent = '未选择图片';
+            if (up) up.disabled = true;
+            return;
+          }
+          if (slot) slot.innerHTML = '已选：' + esc(f.name || '图片') + '（' + Math.max(1, Math.round(f.size / 1024)) + ' KB）';
+          if (up) up.disabled = false;
+        });
+      }
+      return;
+    }
+  }
+
+  function runAsk() {
+    if (st.busy) return;
+    var inp = ui.wrap.querySelector('#zxAsk');
+    var q = inp ? String(inp.value || '').trim() : '';
+    if (!q) {
+      ui.box.innerHTML = '<p class="fx-empty fx-err">先输入一个问题。</p>';
+      if (inp) inp.focus();
+      return;
+    }
+    startWait();
+    chat(q).then(function (r) {
+      ui.box.innerHTML = chips(r) + md((r && r.answer) || '（后端没有返回内容）');
+      okAgain(r);
+    }).catch(failed);
+  }
+
+  function runMind() {
+    if (st.busy) return;
+    var inp = ui.wrap.querySelector('#zxMind');
+    var topic = inp ? String(inp.value || '').trim() : '';
+    if (!topic) {
+      ui.box.innerHTML = '<p class="fx-empty fx-err">先输入一个知识点，例如「线性表」。</p>';
+      if (inp) inp.focus();
+      return;
+    }
+    startWait();
+    mindmap(topic).then(function (r) {
+      var mermaid = (r && r.mermaid) || '';
+      var tree = treeFromMermaid(mermaid);
+      var html = chips(r);
+      if (tree && window.__ecMind && typeof window.__ecMind.render === 'function') {
+        html += '<div class="zx-mm">' + window.__ecMind.render(tree) + '</div>';
+      } else {
+        html += '<p class="fx-empty">后端返回的 Mermaid 没能解析成图（格式可能变了），下面给了源码。</p>';
+      }
+      html += '<details class="zx-src"><summary>查看 Mermaid 源码（可贴到 mermaid.live）</summary><pre>' +
+        esc(mermaid) + '</pre></details>';
+      ui.box.innerHTML = html;
+      okAgain(r);
+    }).catch(failed);
+  }
+
+  function runImage() {
+    if (st.busy) return;
+    if (!st.file) {
+      ui.box.innerHTML = '<p class="fx-empty fx-err">先选一张题目照片。</p>';
+      return;
+    }
+    startWait();
+    sendImage(st.file).then(function (r) {
+      var q = (r && r.question) || '';
+      var a = (r && r.answer) || '';
+      ui.box.innerHTML = chips(r) +
+        (q ? '<div class="zx-q">📷 识别到的题目：\n' + esc(q) + '</div>' : '<p class="fx-empty">这次没识别出文字，可以直接重拍一张更清楚的。</p>') +
+        md(a || '（后端没有返回讲解内容）');
+      okAgain(r);
+    }).catch(failed);
+  }
+
+  function doReset() {
+    say('正在重置后端会话…');
+    reset().then(function () {
+      write('sid', null);
+      var s = session();
+      var el = document.getElementById('zxSidText');
+      if (el) el.textContent = sessionShort();
+      say('后端会话已清空，新会话 ID：' + s.slice(0, 8) + '…');
+    }).catch(function (e) {
+      say('重置失败：' + ((e && e.message) || ''));
+    });
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    ticks();
+    var label = document.getElementById('modelLabel');
+    if (label) {
+      lastMode = label.textContent.trim() || '专家';
+      if (enabled()) label.textContent = '智学助教';
+    }
+    setTimeout(paintHealth, 900);
+    setInterval(paintHealth, 5 * 60 * 1000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  /* 对外 */
+  window.__ecZX = {
+    open: open, close: closeOv,
+    chat: chat, mindmap: mindmap, image: sendImage, reset: reset, health: health,
+    enabled: enabled, setEngine: setEngine,
+    base: base, setBase: setBase,
+    session: session, sessionShort: sessionShort, copySid: copySid,
+    paintHealth: paintHealth,
+    mermaidToTree: treeFromMermaid
+  };
 })();
 </script>
 </body>
