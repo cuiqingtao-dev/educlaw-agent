@@ -1,13 +1,18 @@
+# Render Blueprint：一键部署 EduClaw Agent（免费实例）
 services:
   - type: web
     name: educlaw-agent
     runtime: node
     plan: free
     region: singapore
-    buildCommand: ""
+    branch: main
+    autoDeploy: true
+    buildCommand: npm install --omit=dev
     startCommand: node server.js
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: EC_HOST
         value: 0.0.0.0
       - key: EC_DESKTOP_HTML
@@ -18,11 +23,14 @@ services:
         value: "*"
       - key: EC_TRUST_PROXY
         value: "1"
+      - key: EC_SEED_DEMO
+        value: "1"
       - key: EC_LLM_PROVIDER
         value: zhipu
       - key: EC_LLM_BASE_URL
         value: https://open.bigmodel.cn/api/paas/v4
       - key: EC_LLM_MODEL
         value: glm-4-flash
+      # 部署时由 Render 弹窗让你填（不会写进仓库）
       - key: EC_LLM_API_KEY
         sync: false
