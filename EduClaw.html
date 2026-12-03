@@ -982,6 +982,138 @@
   .sw.on{background:linear-gradient(160deg,#8b73c9,#6f58b0)}
   .sw.on i{transform:translateX(14px)}
 </style>
+<style>
+  /* ================= 应用中心 · 角色专属 ================= */
+  .pn-hero{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;
+    background:linear-gradient(160deg,#f6f1fd,#fdf3f7);border:1px solid rgba(123,99,184,.16)}
+  .pn-hero.s{background:linear-gradient(160deg,#eef7f2,#f1f6fd);border-color:rgba(90,150,130,.18)}
+  .pn-hero .ph-av{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
+    font-size:12px;font-weight:600;color:#fff;background:linear-gradient(150deg,#8b73c9,#6f58b0);
+    box-shadow:0 8px 16px -12px rgba(111,88,176,.9)}
+  .pn-hero.s .ph-av{background:linear-gradient(150deg,#5aab8e,#4f93a8);box-shadow:0 8px 16px -12px rgba(79,147,168,.9)}
+  .pn-hero .ph-tx{display:flex;flex-direction:column;line-height:1.4;min-width:0}
+  .pn-hero .ph-tx b{font-size:12.5px;color:#2f2a38}
+  .pn-hero .ph-tx span{font-size:10.5px;color:#9b94a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pn-tile{position:relative}
+  .pn-tile.own{border-color:rgba(123,99,184,.34);box-shadow:0 12px 26px -22px rgba(111,88,176,.95)}
+  .pn-tile.own::after{content:"专属";position:absolute;top:7px;right:7px;font-size:9px;letter-spacing:.4px;
+    padding:1px 5px;border-radius:20px;color:#7a5fc0;background:rgba(139,115,201,.14)}
+
+  /* ================= 功能工作台（浮层） ================= */
+  .fx{position:fixed;inset:0;z-index:70;display:none}
+  .fx.on{display:block}
+  .fx-mask{position:absolute;inset:0;background:rgba(38,26,54,.42);backdrop-filter:blur(7px);animation:fxFade .2s ease both}
+  .fx-card{position:absolute;inset:3.5vh 3vw;display:flex;flex-direction:column;overflow:hidden;
+    background:#fff;border:1px solid rgba(255,255,255,.9);border-radius:22px;
+    box-shadow:0 44px 92px -42px rgba(58,28,88,.62);animation:fxIn .28s cubic-bezier(.2,.8,.3,1) both}
+  @keyframes fxFade{from{opacity:0}to{opacity:1}}
+  @keyframes fxIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.fx-mask,.fx-card{animation:none}}
+  .fx-head{display:flex;align-items:center;gap:11px;padding:15px 18px;border-bottom:1px solid rgba(64,44,86,.08);flex:0 0 auto}
+  .fx-ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
+    background:linear-gradient(160deg,#efe7fb,#f8eef4);color:#7a5fc0}
+  .fx-ico svg{width:16px;height:16px}
+  .fx-tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+  .fx-tt b{font-size:14px;color:#292433}
+  .fx-tt span{font-size:11px;color:#9b94a6}
+  .fx-x{width:28px;height:28px;border:0;background:transparent;border-radius:9px;color:#9b94a6;
+    font-size:19px;line-height:1;cursor:pointer;flex:0 0 auto}
+  .fx-x:hover{background:rgba(120,90,150,.09);color:#5f5670}
+  .fx-body{flex:1;min-height:0;display:grid;grid-template-columns:290px 1fr}
+  @media (max-width:900px){.fx-body{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+  .fx-form{display:flex;flex-direction:column;gap:11px;padding:16px;overflow-y:auto;
+    border-right:1px solid rgba(64,44,86,.07);background:#fcfafd}
+  @media (max-width:900px){.fx-form{border-right:0;border-bottom:1px solid rgba(64,44,86,.07);max-height:44vh}}
+  .fx-form::-webkit-scrollbar{width:8px}
+  .fx-form::-webkit-scrollbar-thumb{background:rgba(120,96,150,.18);border-radius:8px}
+  .fx-f{display:flex;flex-direction:column;gap:5px}
+  .fx-f label{font-size:11px;color:#8b8398;letter-spacing:.3px}
+  .fx-f input,.fx-f select,.fx-f textarea{width:100%;font-family:inherit;font-size:12.5px;color:#2f2a38;
+    background:#fff;border:1px solid rgba(64,44,86,.12);border-radius:10px;padding:9px 10px;outline:0;
+    transition:border-color .16s ease,box-shadow .16s ease}
+  .fx-f textarea{resize:vertical;min-height:58px;line-height:1.55}
+  .fx-f input:focus,.fx-f select:focus,.fx-f textarea:focus{border-color:rgba(123,99,184,.55);
+    box-shadow:0 0 0 3px rgba(139,115,201,.14)}
+  .fx-go{margin-top:2px;border:0;border-radius:11px;padding:11px 14px;font-size:13px;font-weight:600;color:#fff;
+    cursor:pointer;font-family:inherit;background:linear-gradient(160deg,#8b73c9,#6f58b0);
+    box-shadow:0 14px 26px -16px rgba(111,88,176,.95);transition:transform .18s ease,box-shadow .18s ease}
+  .fx-go:hover{transform:translateY(-1px);box-shadow:0 18px 30px -16px rgba(111,88,176,1)}
+  .fx-go:disabled{opacity:.6;cursor:not-allowed;transform:none}
+  .fx-tip{font-size:10.5px;color:#a89fb0;line-height:1.6;margin:0}
+  .fx-out{display:flex;flex-direction:column;min-height:0;background:#fff}
+  .fx-out-h{display:flex;align-items:center;gap:8px;padding:11px 16px;flex:0 0 auto;
+    border-bottom:1px solid rgba(64,44,86,.07)}
+  .fx-out-h b{font-size:12.5px;color:#332e3d}
+  .fx-state{font-size:10.5px;color:#9b94a6}
+  .fx-tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .fx-tools button{border:1px solid rgba(64,44,86,.12);background:#fff;border-radius:9px;padding:5px 9px;
+    font-size:11px;color:#6b6478;cursor:pointer;font-family:inherit;transition:.16s ease}
+  .fx-tools button:hover{background:#faf7fe;border-color:rgba(123,99,184,.34);color:#4a3f6b}
+  .fx-tools button:disabled{opacity:.5;cursor:not-allowed}
+  .fx-md{flex:1;min-height:0;overflow:auto;padding:18px 20px 28px;font-size:13px;line-height:1.72;color:#3a3546}
+  .fx-md::-webkit-scrollbar{width:9px}
+  .fx-md::-webkit-scrollbar-thumb{background:rgba(120,96,150,.18);border-radius:8px}
+  .fx-md h2{font-size:14.5px;margin:16px 0 8px;padding-left:9px;border-left:3px solid #8b73c9;line-height:1.5}
+  .fx-md h3{font-size:13px;margin:13px 0 6px;color:#5a5268}
+  .fx-md ul,.fx-md ol{padding-left:20px;margin:0 0 10px}
+  .fx-md li{margin:3px 0}
+  .fx-empty{color:#a89fb0;font-size:12.5px;line-height:1.85}
+  .fx-empty b{color:#7a5fc0}
+  .fx-err{color:#c05a6b}
+  /* 思维导图画布 */
+  .mm-canvas{position:relative;margin:4px auto 8px}
+  .mm-edges{position:absolute;inset:0;overflow:visible;pointer-events:none}
+  .mm-node{position:absolute;display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;
+    border-radius:10px;background:#fbf8ff;border:1px solid rgba(123,99,184,.2);border-left:3px solid var(--c,#8b73c9);
+    box-shadow:0 10px 20px -18px rgba(74,44,98,.9);font-size:12px;color:#332e3d;overflow:hidden;
+    white-space:nowrap;text-overflow:ellipsis;animation:fxIn .3s ease both}
+  .mm-node span.mm-tx{overflow:hidden;text-overflow:ellipsis}
+  .mm-node.d0{background:linear-gradient(150deg,#8b73c9,#6f58b0);border-color:transparent;color:#fff;
+    font-weight:600;font-size:13px;box-shadow:0 16px 28px -16px rgba(111,88,176,.95)}
+  .mm-node.d2{background:#fff;color:#514b58}
+  .mm-dot{width:6px;height:6px;border-radius:50%;background:var(--c,#8b73c9);flex:0 0 auto}
+  .mm-node.d0 .mm-dot{background:rgba(255,255,255,.85)}
+  .mm-legend{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+  .mm-legend i{font-style:normal;font-size:10.5px;color:#8b8398;background:#f6f2fc;border-radius:20px;padding:2px 9px}
+
+  /* ---------- 深色模式 ---------- */
+  html[data-theme="dark"] .pn-hero{background:linear-gradient(160deg,#2c2540,#332a48);border-color:rgba(160,138,206,.24)}
+  html[data-theme="dark"] .pn-hero.s{background:linear-gradient(160deg,#20303a,#262b40);border-color:rgba(120,180,170,.2)}
+  html[data-theme="dark"] .pn-hero .ph-tx b{color:#f0ecf7}
+  html[data-theme="dark"] .pn-hero .ph-tx span{color:#9a92ab}
+  html[data-theme="dark"] .pn-tile.own{box-shadow:0 12px 26px -22px rgba(0,0,0,.95)}
+  html[data-theme="dark"] .pn-tile.own::after{color:#c9b6f5;background:rgba(160,138,206,.22)}
+  html[data-theme="dark"] .fx-mask{background:rgba(8,5,14,.62)}
+  html[data-theme="dark"] .fx-card{background:#1e1a29;border-color:rgba(255,255,255,.07);
+    box-shadow:0 44px 92px -42px rgba(0,0,0,.95)}
+  html[data-theme="dark"] .fx-head,html[data-theme="dark"] .fx-out-h{border-bottom-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .fx-ico{background:linear-gradient(160deg,#332a48,#2b2440);color:#bda9ee}
+  html[data-theme="dark"] .fx-tt b{color:#f0ecf7}
+  html[data-theme="dark"] .fx-tt span,html[data-theme="dark"] .fx-state{color:#9a92ab}
+  html[data-theme="dark"] .fx-x{color:#8f87a0}
+  html[data-theme="dark"] .fx-x:hover{background:rgba(255,255,255,.09);color:#e8e2f2}
+  html[data-theme="dark"] .fx-form{background:#191524;border-right-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .fx-form::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)}
+  html[data-theme="dark"] .fx-f label{color:#9a92ab}
+  html[data-theme="dark"] .fx-f input,html[data-theme="dark"] .fx-f select,html[data-theme="dark"] .fx-f textarea{
+    background:#262133;border-color:rgba(255,255,255,.1);color:#ece8f4}
+  html[data-theme="dark"] .fx-f input::placeholder,html[data-theme="dark"] .fx-f textarea::placeholder{color:#7d7489}
+  html[data-theme="dark"] .fx-tip{color:#8f87a0}
+  html[data-theme="dark"] .fx-out{background:#1e1a29}
+  html[data-theme="dark"] .fx-out-h b{color:#e7e2f0}
+  html[data-theme="dark"] .fx-tools button{background:#262133;border-color:rgba(255,255,255,.1);color:#cfc9da}
+  html[data-theme="dark"] .fx-tools button:hover{background:#2c2540;border-color:rgba(160,138,206,.45);color:#f2eef8}
+  html[data-theme="dark"] .fx-md{color:#d9d3e6}
+  html[data-theme="dark"] .fx-md::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)}
+  html[data-theme="dark"] .fx-md h3{color:#b3abc2}
+  html[data-theme="dark"] .fx-empty{color:#8f87a0}
+  html[data-theme="dark"] .fx-empty b{color:#c0adee}
+  html[data-theme="dark"] .fx-err{color:#e8899a}
+  html[data-theme="dark"] .mm-node{background:#262133;border-color:rgba(255,255,255,.1);color:#e6e1ef}
+  html[data-theme="dark"] .mm-node.d0{background:linear-gradient(150deg,#8b73c9,#6f58b0);color:#fff;border-color:transparent}
+  html[data-theme="dark"] .mm-node.d2{background:#221d2f;color:#cfc9da}
+  html[data-theme="dark"] .mm-legend i{color:#9a92ab;background:#262133}
+</style>
 </head>
 <body>
 <div class="blob a"></div>
@@ -1845,7 +1977,8 @@
     },
     request: function (method, path, body) {
       if (api.offline) return localCall(method, path, body || {});
-      var headers = { 'Content-Type': 'application/json' };
+      /* ngrok-skip-browser-warning：绕过 ngrok 免费版给 API 请求插的警告页 */
+      var headers = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
       if (api.token) headers.Authorization = 'Bearer ' + api.token;
       return fetch((api.base || '') + '/api' + path, {
         method: method, headers: headers,
@@ -2351,6 +2484,20 @@
       return fail('codeWrap', 'codeErr', msg, $('code'));
     }
     if (d.code === 'ROLE_MISMATCH' || d.code === 'ACCOUNT_DISABLED') {
+      /* 身份选反了：自动切到账号真实身份并重登一次（只自动重试一次） */
+      var mRole = /「(老师|学生)」/.exec(msg);
+      var realRole = mRole ? mRole[1] : '';
+      if (d.code === 'ROLE_MISMATCH' && realRole && realRole !== state.role && !state.roleRetry) {
+        state.roleRetry = true;
+        var rb = document.querySelector('#roleGroup .role[data-role="' + realRole + '"]');
+        if (rb) {
+          rb.click();
+          setErr('formErr', '');
+          say('这个手机号是「' + realRole + '」身份，已自动切换…');
+          setTimeout(function () { form.dispatchEvent(new Event('submit', { cancelable: true })); }, 240);
+          return;
+        }
+      }
       return state.mode === 'sms'
         ? fail('phoneWrap', 'phoneErr', msg, $('phone'))
         : fail('acctWrap', 'acctErr', msg, $('acct'));
@@ -2379,6 +2526,7 @@
     EC.post(path, body).then(function (r) {
       setBusy(false);
       if (!r.ok) { loginFail(r); return; }
+      state.roleRetry = false;
       EC.setToken(r.data.token);
       state.code = '';
       if (timer) { clearInterval(timer); timer = null; }
@@ -2416,6 +2564,14 @@
     if (typeof window.__closeDrawer === 'function') window.__closeDrawer();
   }
   window.__ecLogout = doLogout;
+
+  /* 供其它模块把用户带回登录页（例如应用中心里的「去登录」） */
+  window.__ecShowLogin = function (mode) {
+    if (mode === 'sms' || mode === 'pwd') setMode(mode);
+    appView.hidden = true;
+    loginView.hidden = false;
+    try { window.scrollTo(0, 0); } catch (e) {}
+  };
   window.__ecUser = function () { return window.__EC_USER || null; };
 
   /* 左下角头像：点开「我的账号」面板（面板里有退出登录） */
@@ -3006,7 +3162,7 @@
 
   /* ---------- 请求模型 ---------- */
   function headers() {
-    var h = { 'Content-Type': 'application/json' };
+    var h = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
     var tok = (window.EC && window.EC.token) || '';
     if (tok) h.Authorization = 'Bearer ' + tok;
     return h;
@@ -3429,7 +3585,9 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 6.5"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v14M6 13l6 6 6-6"/></svg>',
-    theme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A8 8 0 0 1 10.5 4a8.2 8.2 0 1 0 9.5 9.5z"/></svg>'
+    theme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A8 8 0 0 1 10.5 4a8.2 8.2 0 1 0 9.5 9.5z"/></svg>',
+    plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></svg>',
+    mind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>'
   };
   function ic(name) { return '<span class="r-ic">' + (ICON[name] || ICON.doc) + '</span>'; }
 
@@ -3446,25 +3604,78 @@
       }
     },
 
-    /* 应用中心 */
+    /* 应用中心：按身份给出不同的专属功能 */
     apps: {
-      ico: 'grid', title: '应用中心', sub: '常用教学任务，一键开跑',
+      ico: 'grid', title: '应用中心',
+      sub: function () { var u = user(); return (u && u.role ? u.role + '专属' : '常用教学任务') + ' · 点一下就能开跑'; },
       render: function () {
-        var items = [
-          ['课程设计', '导入 · 精读 · 分层练习', '帮我设计一堂初中语文阅读课，包含导入、精读环节与分层练习', 'doc'],
-          ['教学网页', '可交互的重点段落批注', '为《荷塘月色》生成一个可交互的教学网页，含重点段落批注', 'grid'],
-          ['学情分析', '汇总测评数据给出建议', '汇总本次月考数据，分析班级学情并给出分层教学建议', 'chart'],
-          ['课件大纲', '教学目标与课堂流程', '生成一份公开课课件大纲，含教学目标、活动流程与课后作业', 'slide'],
-          ['试题生成', '按知识点出题并配答案', '按「说明文阅读」知识点生成 10 道选择题，附答案解析', 'sheet'],
-          ['作文批改', '按评分维度给修改建议', '批改这篇学生作文，按内容 / 结构 / 语言三个维度给建议', 'book'],
-          ['课堂互动', '抢答 · 投票 · 随机点名', '为《背影》设计 3 个课堂互动环节，含提问与投票', 'spark'],
-          ['错题本', '按错因归类并推送练习', '把这周学生的错题按错因归类，并推送对应练习', 'folder']
+        var u = user();
+        var role = (u && u.role) || '老师';
+        var isT = role !== '学生';
+        var who = (u && u.name) || '';
+        var meta = u ? [u.subject, u.grade, u.className].filter(function (x) { return !!x; }).join(' · ') : '';
+        var hero = '<div class="pn-hero' + (isT ? '' : ' s') + '">' +
+            '<span class="ph-av">' + (who ? who.slice(-2) : (isT ? '师' : '生')) + '</span>' +
+            '<span class="ph-tx"><b>' + (isT ? '老师专属工作台' : '学生专属学习台') + '</b>' +
+            '<span>' + (who ? who + (meta ? ' · ' + meta : '') : '未登录 · 登录后显示专属功能') + '</span></span></div>';
+
+        var teach = [
+          ['教案生成', '课题一键成教案，带分层作业', 'own', 'plan', 'lesson'],
+          ['课件大纲', '教学目标与课堂流程', 'fill', 'slide', '生成一份公开课课件大纲，含教学目标、活动流程与课后作业'],
+          ['试题生成', '按知识点出题并配答案', 'fill', 'sheet', '按「说明文阅读」知识点生成 10 道选择题，附答案解析'],
+          ['作文批改', '按评分维度给修改建议', 'fill', 'book', '批改这篇学生作文，按内容 / 结构 / 语言三个维度给建议'],
+          ['学情分析', '汇总测评数据给出建议', 'fill', 'chart', '汇总本次月考数据，分析班级学情并给出分层教学建议'],
+          ['课堂互动', '抢答 · 投票 · 随机点名', 'fill', 'spark', '为《背影》设计 3 个课堂互动环节，含提问与投票'],
+          ['家长沟通', '温和专业的学情反馈话术', 'fill', 'bell', '帮我写一条发给家长的学情反馈，语气温和，指出进步与需要配合的地方'],
+          ['板书设计', '主板书与副板书布局', 'fill', 'grid', '为《荷塘月色》设计一份板书，包含主板书与副板书布局']
         ];
-        return '<p class="pn-label">全部应用</p><div class="pn-grid">' + items.map(function (it) {
-          return '<button class="pn-tile" data-act="fill" data-task="' + it[2] + '">' +
+        var learn = [
+          ['思维导图生成', '知识点一键变结构图', 'own', 'mind', 'mindmap'],
+          ['错题精讲', '讲清错因再给同类题', 'fill', 'check', '这道题我做错了，请先指出我的思路错在哪里，再给 2 道同类练习题'],
+          ['学习计划', '按每天可用时间排周计划', 'fill', 'cal', '帮我制定本周学习计划，按每天 2 小时安排，包含复习与练习'],
+          ['知识速记', '口诀与联想记忆法', 'fill', 'spark', '把「光合作用」这个知识点做成便于记忆的口诀与联想记忆法'],
+          ['单词记忆卡', '词性 · 例句 · 联想', 'fill', 'book', '帮我生成 20 个高中英语核心词汇的记忆卡，含词性、例句与联想'],
+          ['阅读理解', '短文配题带解析', 'fill', 'doc', '给我一篇适合初二水平的英语短文，附 5 道选择题与解析'],
+          ['背诵助手', '拆成每日小任务', 'fill', 'sheet', '帮我把《岳阳楼记》拆成每天 15 分钟的背诵计划，并设计抽查方式'],
+          ['作文素材', '事例 + 可用角度', 'fill', 'folder', '给我 5 个适用于「成长」主题的作文素材，每个含事例与可用角度']
+        ];
+        var common = [
+          ['课程设计', '导入 · 精读 · 分层练习', 'doc', '帮我设计一堂初中语文阅读课，包含导入、精读环节与分层练习'],
+          ['知识问答', '讲清概念与易错点', 'spark', '用一个生活中的例子讲清楚什么是「函数」，并指出常见易错点'],
+          ['翻译润色', '中英互译与表达优化', 'book', '把下面这段中文译成自然流畅的英文，并说明可以优化的表达'],
+          ['学习报告', '阶段总结与下步建议', 'chart', '根据我这周的作业完成情况，写一份阶段性学习报告与下周建议']
+        ];
+
+        function tile(it) {
+          var act = it[2] === 'own' ? 'feature' : 'fill';
+          var attr = act === 'feature'
+            ? ' data-feature="' + it[4] + '"'
+            : ' data-task="' + it[4] + '"';
+          return '<button class="pn-tile' + (it[2] === 'own' ? ' own' : '') + '" data-act="' + act + '"' + attr + '>' +
             '<span class="t-ico">' + (ICON[it[3]] || ICON.doc) + '</span>' +
             '<b>' + it[0] + '</b><span>' + it[1] + '</span></button>';
-        }).join('') + '</div>';
+        }
+
+        var commonHtml = '<p class="pn-label">通用功能</p>' +
+          '<div class="pn-grid">' + common.map(function (c) {
+            return '<button class="pn-tile" data-act="fill" data-task="' + c[3] + '">' +
+              '<span class="t-ico">' + (ICON[c[2]] || ICON.doc) + '</span>' +
+              '<b>' + c[0] + '</b><span>' + c[1] + '</span></button>';
+          }).join('') + '</div>';
+
+        /* 没登录就不猜身份：只给通用功能 + 登录入口 */
+        if (!u) {
+          return hero +
+            '<div class="pn-row" data-act="goto-login">' + ic('user') +
+            '<span class="r-tx"><b>登录后解锁专属功能</b><span>老师有「教案生成」，学生有「思维导图生成」</span></span>' +
+            '<span class="tag now">去登录</span></div>' + commonHtml;
+        }
+
+        return hero +
+          '<p class="pn-label">' + (isT ? '老师专属' : '学生专属') + '</p>' +
+          '<div class="pn-grid">' + (isT ? teach : learn).map(tile).join('') + '</div>' +
+          commonHtml +
+          '<p class="pn-note">带「专属」标记的功能会打开独立工作台直接生成成品；其余功能会把任务填进输入框，确认后交给 EduClaw。</p>';
       }
     },
 
@@ -3648,7 +3859,7 @@
     currentKey = key;
     icoBox.innerHTML = ICON[p.ico] || ICON.doc;
     titleEl.textContent = p.title;
-    subEl.textContent = p.sub || '';
+    subEl.textContent = (typeof p.sub === 'function' ? p.sub() : p.sub) || '';
     body.innerHTML = p.render();
     if (typeof p.after === 'function') p.after();
 
@@ -3752,6 +3963,17 @@
     var act = el.getAttribute('data-act');
 
     if (act === 'fill') { fillTask(el.getAttribute('data-task') || ''); return; }
+    if (act === 'feature') {
+      var fk = el.getAttribute('data-feature');
+      closePanel();
+      if (window.__ecFeature && typeof window.__ecFeature.open === 'function') window.__ecFeature.open(fk);
+      return;
+    }
+    if (act === 'goto-login') {
+      closePanel();
+      if (typeof window.__ecShowLogin === 'function') window.__ecShowLogin('pwd');
+      return;
+    }
     if (act === 'mode') { setMode(el.getAttribute('data-mode')); openPanel('agents'); say('已切换到「' + el.getAttribute('data-mode') + '」模式'); return; }
     if (act === 'do-newchat') {
       if (typeof window.__ecNewChat === 'function') { window.__ecNewChat(); }
@@ -3797,6 +4019,515 @@
 
   /* 暴露给其它脚本 */
   window.__openDrawer = openPanel;
+})();
+</script>
+<script>
+/* ================= 角色专属功能台（老师：教案生成 / 学生：思维导图生成） ================= */
+(function () {
+  'use strict';
+
+  var wrap = null, formEl = null, mdEl = null, stateEl = null, toolsEl = null;
+  var active = null;      /* { key, feat, ctrl, raw, tree, view, topic } */
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function say(t) { if (typeof window.say === 'function') window.say(t); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function curUser() { return (typeof window.__ecUser === 'function' && window.__ecUser()) || null; }
+  function apiBase() { return (window.EC && window.EC.base) || window.EC_API_BASE || ''; }
+  function apiHeaders() {
+    var h = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
+    var tok = (window.EC && window.EC.token) || '';
+    if (tok) h.Authorization = 'Bearer ' + tok;
+    return h;
+  }
+  function offline() { return !!(window.EC && window.EC.offline); }
+
+  /* ---------------- 轻量 Markdown ---------------- */
+  function inline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  }
+  function mdToHtml(src) {
+    var lines = String(src || '').replace(/\r/g, '').split('\n');
+    var out = [], i = 0, list = null;
+    function closeList() { if (list) { out.push('</' + list + '>'); list = null; } }
+    while (i < lines.length) {
+      var line = lines[i].trim();
+      if (!line) { closeList(); i++; continue; }
+      if (/^```/.test(line)) {
+        closeList();
+        var buf = []; i++;
+        while (i < lines.length && !/^```/.test(lines[i].trim())) { buf.push(lines[i]); i++; }
+        i++;
+        out.push('<pre class="code"><code>' + esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      var mH = line.match(/^(#{1,4})\s+(.*)$/);
+      if (mH) {
+        closeList();
+        var lv = Math.min(mH[1].length, 4);
+        out.push('<h' + lv + '>' + inline(mH[2]) + '</h' + lv + '>');
+        i++; continue;
+      }
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) { closeList(); out.push('<hr>'); i++; continue; }
+      if (/^>\s?/.test(line)) { closeList(); out.push('<blockquote>' + inline(line.replace(/^>\s?/, '')) + '</blockquote>'); i++; continue; }
+      var mUl = line.match(/^[-*+•·]\s+(.*)$/);
+      if (mUl) {
+        if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; }
+        out.push('<li>' + inline(mUl[1]) + '</li>'); i++; continue;
+      }
+      var mOl = line.match(/^(\d+)[.、)]\s+(.*)$/);
+      if (mOl) {
+        if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; }
+        out.push('<li>' + inline(mOl[2]) + '</li>'); i++; continue;
+      }
+      closeList();
+      out.push('<p>' + inline(line) + '</p>');
+      i++;
+    }
+    closeList();
+    return out.join('');
+  }
+
+  /* ---------------- 思维导图：解析 / 布局 / 绘制 ---------------- */
+  var PALETTE = ['#8b73c9', '#5b9bd5', '#5aa88f', '#e0a45f', '#d4739b', '#7aa7c9', '#a98fd6'];
+  var COLW = [186, 168, 154, 150], GAPX = 46, NH = 34, GAPY = 13, PADY = 5;
+
+  function clean(s) {
+    return String(s || '')
+      .replace(/^[-*+•·]\s*/, '')
+      .replace(/\*\*/g, '')
+      .replace(/[`*_]/g, '')
+      .trim();
+  }
+  /* 模型偶尔会把整篇答案包在 ``` 里：去掉最外层围栏，否则会渲染成一大块代码 */
+  function stripFence(s) {
+    var t = String(s || '').trim();
+    var m = t.match(/^```[a-zA-Z0-9_+-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/);
+    return m ? m[1] : t;
+  }
+  /* 流式过程中还没收到结尾的 ```，先把开头的围栏摘掉 */
+  function liveText(s) {
+    return String(s || '')
+      .replace(/^\s*```[a-zA-Z0-9_+-]*[ \t]*\r?\n/, '')
+      .replace(/\r?\n?```\s*$/, '');
+  }
+  function parseOutline(text, topic) {
+    var lines = String(text || '').split(/\r?\n/);
+    var rootLabel = topic || '中心主题';
+    var items = [], indents = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].replace(/\t/g, '  ');
+      var mr = line.match(/^[\s>*#-]*(?:中心主题|中心词|主题|核心)\s*[:：]\s*(.+)$/);
+      if (mr && !items.length) { rootLabel = clean(mr[1]) || rootLabel; continue; }
+      var m = line.match(/^(\s*)(?:[-*+•·]|\d+[.)、])\s+(.+)$/);
+      if (!m) continue;
+      var txt = clean(m[2]);
+      if (!txt) continue;
+      var ind = m[1].length;
+      items.push({ ind: ind, text: txt });
+      if (indents.indexOf(ind) < 0) indents.push(ind);
+    }
+    if (!items.length) return null;
+    indents.sort(function (a, b) { return a - b; });
+    var root = { text: rootLabel, children: [] };
+    var stack = [{ node: root, depth: -1 }];
+    items.forEach(function (it) {
+      var d = indents.indexOf(it.ind);
+      while (stack.length > 1 && stack[stack.length - 1].depth >= d) stack.pop();
+      var parent = stack[stack.length - 1].node;
+      var node = { text: it.text, children: [] };
+      parent.children.push(node);
+      stack.push({ node: node, depth: d });
+    });
+    return root;
+  }
+  function layoutTree(root) {
+    var seq = 0, maxDepth = 0;
+    (function walk(n, d) {
+      n.d = d;
+      if (d > maxDepth) maxDepth = d;
+      if (!n.children.length) { n.y = seq; seq += NH + GAPY; }
+      else {
+        n.children.forEach(function (c) { walk(c, d + 1); });
+        n.y = (n.children[0].y + n.children[n.children.length - 1].y) / 2;
+      }
+    })(root, 0);
+    var xs = [0];
+    for (var d = 1; d <= maxDepth; d++) xs[d] = xs[d - 1] + COLW[Math.min(d - 1, COLW.length - 1)] + GAPX;
+    var nodes = [];
+    (function place(n, branch) {
+      n.x = xs[Math.min(n.d, xs.length - 1)];
+      n.w = COLW[Math.min(n.d, COLW.length - 1)];
+      n.c = branch;
+      nodes.push(n);
+      n.children.forEach(function (c, i) {
+        place(c, n.d === 0 ? PALETTE[i % PALETTE.length] : branch);
+      });
+    })(root, '');
+    return {
+      nodes: nodes,
+      width: xs[maxDepth] + COLW[Math.min(maxDepth, COLW.length - 1)] + 6,
+      height: seq - GAPY + PADY * 2
+    };
+  }
+  function renderMindMap(root) {
+    var L = layoutTree(root);
+    var edges = [];
+    L.nodes.forEach(function (n) {
+      n.children.forEach(function (c) {
+        var x1 = n.x + n.w, y1 = n.y + PADY + NH / 2;
+        var x2 = c.x, y2 = c.y + PADY + NH / 2;
+        var dx = Math.max(16, (x2 - x1) / 2);
+        edges.push('<path d="M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ',' + (x2 - dx) + ' ' + y2 + ',' + x2 + ' ' + y2 +
+          '" fill="none" stroke="' + (c.c || '#c9bce8') + '" stroke-width="1.6" stroke-opacity=".75" stroke-linecap="round"></path>');
+      });
+    });
+    var boxes = L.nodes.map(function (n) {
+      return '<div class="mm-node d' + Math.min(n.d, 2) + '" style="left:' + n.x + 'px;top:' + (n.y + PADY) + 'px;width:' + n.w + 'px' +
+        (n.c ? ';--c:' + n.c : '') + '" title="' + esc(n.text) + '">' +
+        '<span class="mm-dot"></span><span class="mm-tx">' + esc(n.text) + '</span></div>';
+    }).join('');
+    return '<div class="mm-canvas" style="width:' + L.width + 'px;height:' + L.height + 'px">' +
+      '<svg class="mm-edges" width="' + L.width + '" height="' + L.height + '">' + edges.join('') + '</svg>' +
+      boxes + '</div>';
+  }
+
+  /* ---------------- 功能定义 ---------------- */
+  var SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '道德与法治', '科学', '信息技术', '音乐', '美术', '体育'];
+  var GRADES = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三'];
+
+  function opts(list, cur) {
+    return list.map(function (v) {
+      return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>';
+    }).join('');
+  }
+  function convId(key) {
+    var u = curUser();
+    var id = 'feat_' + key + '_' + ((u && u.phone) ? u.phone : 'anon');
+    return id.length > 64 ? id.slice(0, 64) : id;
+  }
+
+  var FEATURES = {
+    lesson: {
+      role: '老师',
+      title: '教案生成',
+      sub: '老师专属 · 分课时，带分层作业',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></svg>',
+      kind: 'md',
+      runLabel: '生成教案',
+      topicLabel: '课题',
+      placeholder: '填好左边几项，点「生成教案」：会自动输出<b>教学目标 · 重难点 · 教学过程 · 分层作业 · 板书设计</b>，可直接复制或用。',
+      form: function () {
+        return '<div class="fx-f"><label>学科</label><select name="subject">' + opts(SUBJECTS, '语文') + '</select></div>' +
+          '<div class="fx-f"><label>年级</label><select name="grade">' + opts(GRADES, '初二') + '</select></div>' +
+          '<div class="fx-f"><label>课题</label><input name="topic" placeholder="例如：背影 / 一元二次方程" /></div>' +
+          '<div class="fx-f"><label>课时</label><select name="periods">' + opts(['1 课时', '2 课时', '3 课时', '大单元 4 课时'], '1 课时') + '</select></div>' +
+          '<div class="fx-f"><label>课型</label><select name="type">' + opts(['新授课', '复习课', '习题课', '实验课', '公开课'], '新授课') + '</select></div>' +
+          '<div class="fx-f"><label>学情与要求（可选）</label><textarea name="note" placeholder="例如：班级基础中等，需要分层作业；课堂只有 40 分钟"></textarea></div>' +
+          '<button class="fx-go" data-fx="run">生成教案</button>' +
+          '<p class="fx-tip">结果会同时存进对话历史（会话名 feat_lesson_手机号），随时能翻回去改。</p>';
+      },
+      build: function (v) {
+        return '你是资深' + v.subject + '教师。请为' + v.grade + '学生写一份可直接使用的「' + v.type + '」教案。\n' +
+          '课题：《' + v.topic + '》；课时：' + v.periods + '。' +
+          (v.note ? '\n补充要求：' + v.note : '') + '\n\n' +
+          '输出要求（严格遵守）：\n' +
+          '1. 只输出 Markdown 正文，不要任何开场白、结束语，不要说自己是 AI；\n' +
+          '2. 用 ## 二级标题分节，依次是：教学目标、教学重难点、教学准备、教学过程、分层作业、板书设计；\n' +
+          '3. 「教学过程」用有序列表，每一步都写清【教师活动】【学生活动】，并标注分钟数，总时长与课时匹配；\n' +
+          '4. 「分层作业」分 A 基础 / B 提高 / C 拓展 三档，每档 1-2 题；\n' +
+          '5. 全文 700-1000 字，条目化短句，不要长段落；\n' +
+          '6. 不要用 ``` 代码块包裹整篇内容。';
+      }
+    },
+
+    mindmap: {
+      role: '学生',
+      title: '思维导图生成',
+      sub: '学生专属 · 知识点一键变结构图',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>',
+      kind: 'tree',
+      runLabel: '生成导图',
+      topicLabel: '知识点',
+      placeholder: '填好左边几项，点「生成导图」：会把知识点拆成分支结构，<b>直接画成思维导图</b>，也能一键复制成大纲去别的软件里用。',
+      form: function () {
+        return '<div class="fx-f"><label>知识点 / 主题</label><input name="topic" placeholder="例如：光合作用 / 二次函数" /></div>' +
+          '<div class="fx-f"><label>学科</label><select name="subject">' + opts(SUBJECTS, '生物') + '</select></div>' +
+          '<div class="fx-f"><label>年级</label><select name="grade">' + opts(GRADES, '初二') + '</select></div>' +
+          '<div class="fx-f"><label>一级分支数</label><select name="branches">' + opts(['3 个', '4 个', '5 个', '6 个'], '4 个') + '</select></div>' +
+          '<div class="fx-f"><label>层级</label><select name="levels">' + opts(['2 层', '3 层'], '3 层') + '</select></div>' +
+          '<button class="fx-go" data-fx="run">生成导图</button>' +
+          '<p class="fx-tip">导图会按分支自动配色；下面还附一份大纲文本，方便贴到 XMind / 幕布里继续编辑。</p>';
+      },
+      build: function (v) {
+        return '请为' + v.grade + v.subject + '的知识点「' + v.topic + '」生成一份思维导图大纲。\n' +
+          '输出格式要求（严格遵守）：\n' +
+          '1. 第一行固定写成：中心主题：' + v.topic + '\n' +
+          '2. 之后只用「- 」开头的无序列表，用 2 个空格缩进表示层级，最多 ' + v.levels + '；\n' +
+          '3. 一级分支正好 ' + v.branches + '，每个一级分支下至少 2 个二级节点，可带少量三级节点；\n' +
+          '4. 每个节点不超过 14 个字；\n' +
+          '5. 不要输出解释、不要用代码块、不要加粗标记。';
+      }
+    }
+  };
+
+  /* ---------------- 浮层 ---------------- */
+  function ensureDom() {
+    if (wrap) return;
+    wrap = document.createElement('div');
+    wrap.className = 'fx';
+    wrap.innerHTML =
+      '<div class="fx-mask" data-fx="close"></div>' +
+      '<div class="fx-card" role="dialog" aria-modal="true">' +
+        '<div class="fx-head">' +
+          '<span class="fx-ico" data-fx="ico"></span>' +
+          '<span class="fx-tt"><b data-fx="title">功能</b><span data-fx="sub"></span></span>' +
+          '<button class="fx-x" data-fx="close" aria-label="关闭">×</button>' +
+        '</div>' +
+        '<div class="fx-body">' +
+          '<div class="fx-form"></div>' +
+          '<div class="fx-out">' +
+            '<div class="fx-out-h"><b>生成结果</b><span class="fx-state" data-fx="state"></span>' +
+              '<span class="fx-tools">' +
+                '<button data-fx="copy" disabled>复制</button>' +
+                '<button data-fx="down" disabled>下载 .md</button>' +
+                '<button data-fx="again" disabled>重新生成</button>' +
+              '</span>' +
+            '</div>' +
+            '<div class="fx-md md"></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    formEl = $('.fx-form', wrap);
+    mdEl = $('.fx-md', wrap);
+    stateEl = $('[data-fx="state"]', wrap);
+    toolsEl = $('.fx-tools', wrap);
+    wrap.addEventListener('click', onClick);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && wrap.classList.contains('on')) closeFx();
+    });
+  }
+
+  function setState(t) { if (stateEl) stateEl.textContent = t || ''; }
+  function setButtons(hasResult, busy) {
+    if (toolsEl) {
+      [].forEach.call(toolsEl.querySelectorAll('button'), function (b) { b.disabled = !!busy || !hasResult; });
+    }
+    var runBtn = formEl ? formEl.querySelector('[data-fx="run"]') : null;
+    if (runBtn && active) {
+      runBtn.disabled = !!busy;
+      runBtn.textContent = busy ? '生成中…' : active.feat.runLabel;
+    }
+  }
+
+  function openFx(key) {
+    var f = FEATURES[key];
+    if (!f) { say('这个功能还没开通'); return; }
+    ensureDom();
+    if (active && active.ctrl) { try { active.ctrl.abort(); } catch (e) {} }
+    active = { key: key, feat: f, ctrl: null, raw: '', tree: null, topic: '', done: false };
+    var u = curUser();
+    $('[data-fx="ico"]', wrap).innerHTML = f.icon;
+    $('[data-fx="title"]', wrap).textContent = f.title;
+    $('[data-fx="sub"]', wrap).textContent = f.sub + ((u && u.name) ? ' · ' + u.name + '（' + (u.role || '') + '）' : ' · 未登录');
+    formEl.innerHTML = f.form();
+    mdEl.innerHTML = '<p class="fx-empty">' + f.placeholder + '</p>';
+    setState('');
+    setButtons(false, false);
+    wrap.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    var first = formEl.querySelector('input');
+    if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 240);
+  }
+
+  function closeFx() {
+    if (active && active.ctrl) { try { active.ctrl.abort(); } catch (e) {} }
+    if (wrap) wrap.classList.remove('on');
+    document.body.style.overflow = '';
+  }
+
+  function onClick(e) {
+    var el = (e.target && e.target.closest) ? e.target.closest('[data-fx]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-fx');
+    if (act === 'close') { closeFx(); return; }
+    if (act === 'run' || act === 'again') { run(); return; }
+    if (act === 'copy') { copyResult(); return; }
+    if (act === 'down') { downloadResult(); return; }
+  }
+
+  function fields() {
+    var v = {};
+    [].forEach.call(formEl.querySelectorAll('[name]'), function (el) {
+      v[el.name] = String(el.value == null ? '' : el.value).trim();
+    });
+    return v;
+  }
+
+  function run() {
+    if (!active) return;
+    var f = active.feat;
+    var v = fields();
+    if (!v.topic) {
+      var inp = formEl.querySelector('[name="topic"]');
+      mdEl.innerHTML = '<p class="fx-empty fx-err">先填一下「' + f.topicLabel + '」再生成。</p>';
+      if (inp) inp.focus();
+      return;
+    }
+    if (active.ctrl) { try { active.ctrl.abort(); } catch (e) {} }
+    active.raw = ''; active.tree = null; active.topic = v.topic; active.done = false;
+    setButtons(false, true);
+    setState('生成中…');
+
+    if (offline()) {
+      setButtons(false, false);
+      setState('未连接');
+      mdEl.innerHTML = '<p class="fx-empty fx-err">没连上后端服务，暂时无法调用云端模型。</p>' +
+        '<p class="fx-empty">先双击桌面上的「启动固定地址.cmd」（或「启动EduClaw.cmd」），再回到本页重试。</p>';
+      return;
+    }
+
+    mdEl.innerHTML = '<p class="fx-empty">正在生成，通常需要 5~20 秒…</p>';
+
+    var ctrl = new AbortController();
+    active.ctrl = ctrl;
+    var payload = JSON.stringify({
+      conversationId: convId(f.kind === 'tree' ? 'mindmap' : 'lesson'),
+      messages: [{ role: 'user', content: f.build(v) }],
+      mode: '通用',
+      role: f.role
+    });
+
+    fetch(apiBase() + '/api/chat', { method: 'POST', headers: apiHeaders(), body: payload, signal: ctrl.signal })
+      .then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (d) {
+            throw new Error((d && d.error) || ('HTTP ' + res.status));
+          });
+        }
+        var reader = res.body.getReader();
+        var dec = new TextDecoder('utf-8');
+        var buf = '', lastPaint = 0, pending = null;
+
+        function paint(force) {
+          if (!active || active.done) return;          /* 已经出结果了，别让迟到的绘制覆盖成品 */
+          var now = Date.now();
+          if (!force && now - lastPaint < 100) {
+            if (!pending) pending = setTimeout(function () { pending = null; paint(true); }, 100);
+            return;
+          }
+          lastPaint = now;
+          if (f.kind === 'md') mdEl.innerHTML = mdToHtml(liveText(active.raw));
+          else mdEl.innerHTML = '<p class="fx-empty">正在组织结构…已收到 ' + active.raw.length + ' 字</p>';
+        }
+
+        function pump() {
+          return reader.read().then(function (r) {
+            if (r.done) return;
+            buf += dec.decode(r.value, { stream: true });
+            var frames = buf.split('\n\n');
+            buf = frames.pop() || '';
+            var err = null;
+            frames.forEach(function (frame) {
+              frame.split('\n').forEach(function (line) {
+                var t = line.trim();
+                if (t.indexOf('data:') !== 0) return;
+                var data = t.slice(5).trim();
+                if (!data || data === '[DONE]') return;
+                var obj;
+                try { obj = JSON.parse(data); } catch (e) { return; }
+                if (obj.delta) { active.raw += obj.delta; paint(false); }
+                if (obj.error) err = new Error(obj.error);
+              });
+            });
+            if (err) throw err;
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .then(function () { finish(); })
+      .catch(function (e) {
+        var aborted = e && (e.name === 'AbortError' || /abort|aborted/i.test(String(e && e.message)));
+        if (aborted) { if (active.raw.trim()) finish(); return; }
+        setButtons(false, false);
+        setState('生成失败');
+        mdEl.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '生成失败') + '</p>' +
+          '<p class="fx-empty">常见原因：后端没启动、公网隧道断了、或模型限流（免费额度）。稍等几秒点「重新生成」再试。</p>';
+      });
+  }
+
+  function finish() {
+    if (active) active.done = true;
+    setButtons(true, false);
+    var raw = stripFence(active.raw).trim();
+    active.text = raw;
+    if (!raw) {
+      setState('没有内容');
+      mdEl.innerHTML = '<p class="fx-empty">模型这次没返回内容，点「重新生成」再试一次。</p>';
+      return;
+    }
+    setState('已完成 · ' + raw.length + ' 字');
+    if (active.feat.kind === 'tree') {
+      var tree = parseOutline(raw, active.topic);
+      active.tree = tree;
+      if (!tree) {
+        mdEl.innerHTML = mdToHtml(raw);
+        return;
+      }
+      mdEl.innerHTML = renderMindMap(tree) +
+        '<details style="margin-top:14px"><summary style="cursor:pointer;font-size:11.5px;color:#8b8398">查看大纲文本（可复制到 XMind）</summary>' +
+        mdToHtml(raw) + '</details>';
+      mdEl.scrollTop = 0;
+    } else {
+      mdEl.innerHTML = mdToHtml(raw);
+      mdEl.scrollTop = 0;
+    }
+    if (typeof window.__refreshStats === 'function') { try { window.__refreshStats(); } catch (e) {} }
+  }
+
+  /* ---------------- 复制 / 下载 ---------------- */
+  function copyResult() {
+    var t = active && String(active.text || active.raw || '').trim();
+    if (!t) return;
+    function done() { say('已复制到剪贴板'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(done, fallback);
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { say('复制失败，请手动选择文本'); }
+      document.body.removeChild(ta);
+    }
+  }
+  function downloadResult() {
+    var t = active && String(active.text || active.raw || '').trim();
+    if (!t) return;
+    var base = active.feat.kind === 'tree' ? '思维导图' : '教案';
+    var safe = String(active.topic || '').replace(/[\\/:*?"<>|\s]+/g, '');
+    var name = base + (safe ? '-' + safe : '') + '.md';
+    var blob = new Blob([t], { type: 'text/markdown;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    say('已下载 ' + name);
+  }
+
+  /* 对外 */
+  window.__ecFeature = { open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; } };
 })();
 </script>
 </body>
