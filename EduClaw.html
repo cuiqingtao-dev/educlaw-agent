@@ -1243,6 +1243,68 @@
     border-color:rgba(91,155,213,.32);color:#9dc6e8}
   html[data-theme="dark"] .chip-mind svg{color:#7fb2dd}
   html[data-theme="dark"] .chip-mind:hover{background:linear-gradient(160deg,#2d3a4b,#332a48);color:#c2def6}
+
+  /* ================= 左上角「+」弹出的任务面板 ================= */
+  .task-panel{position:fixed;z-index:80;background:#fff;border:1px solid rgba(64,44,86,.1);border-radius:16px;
+    display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 30px 62px -30px rgba(58,28,88,.52), 0 2px 8px rgba(58,28,88,.06);
+    animation:tpIn .17s ease both}
+  @keyframes tpIn{from{opacity:0;transform:translateY(-6px) scale(.99)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.task-panel{animation:none}}
+  .tp-head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px 6px}
+  .tp-head b{font-size:12.5px;color:#3a3444;letter-spacing:.4px}
+  .tp-x{border:0;background:transparent;color:#a89fb0;font-size:13px;cursor:pointer;border-radius:7px;
+    padding:2px 6px;line-height:1;font-family:inherit}
+  .tp-x:hover{background:rgba(120,90,150,.09);color:#5f5670}
+  .tp-new{display:flex;align-items:center;gap:8px;margin:2px 9px 9px;padding:9px 11px;border:0;border-radius:11px;
+    background:linear-gradient(160deg,#8b73c9,#6f58b0);color:#fff;font-size:12.5px;font-weight:600;
+    font-family:inherit;cursor:pointer;box-shadow:0 12px 22px -16px rgba(111,88,176,.95);
+    transition:transform .16s ease,box-shadow .16s ease}
+  .tp-new svg{width:14px;height:14px}
+  .tp-new:hover{transform:translateY(-1px);box-shadow:0 16px 26px -16px rgba(111,88,176,1)}
+  .tp-list-wrap{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid rgba(64,44,86,.07)}
+  .tp-label{font-size:10.5px;color:#a49dae;letter-spacing:.4px;padding:9px 13px 5px}
+  .tp-list{flex:1;min-height:0;overflow-y:auto;padding:0 7px 9px;display:flex;flex-direction:column;gap:2px}
+  .tp-list::-webkit-scrollbar{width:7px}
+  .tp-list::-webkit-scrollbar-thumb{background:rgba(120,96,150,.18);border-radius:8px}
+  .tp-item{display:flex;align-items:center;gap:2px;border-radius:10px;transition:background .15s ease}
+  .tp-item:hover{background:rgba(139,115,201,.09)}
+  .tp-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;background:transparent;
+    border:0;padding:7px 8px;border-radius:10px;font-family:inherit;cursor:pointer}
+  .tp-t{font-size:12px;color:#3a3444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tp-s{font-size:10px;color:#a89fb0}
+  .tp-del{flex:0 0 auto;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:#c3bccb;
+    cursor:pointer;display:grid;place-items:center;opacity:.5;transition:.15s ease}
+  .tp-del svg{width:13px;height:13px}
+  .tp-item:hover .tp-del,.tp-del:focus{opacity:1}
+  .tp-del:hover{background:rgba(200,90,110,.12);color:#c05a6b}
+  .tp-empty{font-size:11.5px;color:#a89fb0;text-align:center;padding:16px 10px;line-height:1.75}
+  .tp-item.confirming{background:rgba(200,90,110,.07)}
+  .tp-cf{flex:1;font-size:11.5px;color:#8d5563;padding:7px 9px}
+  .tp-cf-yes{border:0;background:#c05a6b;color:#fff;font-size:11.5px;font-family:inherit;border-radius:8px;
+    padding:5px 10px;cursor:pointer;margin-right:6px}
+  .tp-cf-yes:hover{background:#ad4d5e}
+  .tp-cf-no{border:1px solid rgba(64,44,86,.14);background:#fff;color:#6b6478;font-size:11.5px;
+    font-family:inherit;border-radius:8px;padding:5px 10px;cursor:pointer;margin-right:7px}
+  .tp-cf-no:hover{background:#faf7fe}
+  html[data-theme="dark"] .task-panel{background:#1e1a29;border-color:rgba(255,255,255,.08);
+    box-shadow:0 30px 62px -30px rgba(0,0,0,.95)}
+  html[data-theme="dark"] .tp-head b{color:#e7e2f0}
+  html[data-theme="dark"] .tp-x{color:#8f87a0}
+  html[data-theme="dark"] .tp-x:hover{background:rgba(255,255,255,.09);color:#e8e2f2}
+  html[data-theme="dark"] .tp-list-wrap{border-top-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .tp-label{color:#8f87a0}
+  html[data-theme="dark"] .tp-item:hover{background:rgba(255,255,255,.06)}
+  html[data-theme="dark"] .tp-t{color:#e6e1ef}
+  html[data-theme="dark"] .tp-s{color:#8f87a0}
+  html[data-theme="dark"] .tp-del{color:#8f87a0}
+  html[data-theme="dark"] .tp-del:hover{background:rgba(232,137,154,.16);color:#e8899a}
+  html[data-theme="dark"] .tp-item.confirming{background:rgba(232,137,154,.12)}
+  html[data-theme="dark"] .tp-cf{color:#e8a2b0}
+  html[data-theme="dark"] .tp-cf-no{background:#262133;border-color:rgba(255,255,255,.1);color:#cfc9da}
+  html[data-theme="dark"] .tp-cf-no:hover{background:#2c2540}
+  html[data-theme="dark"] .tp-empty{color:#8f87a0}
+  html[data-theme="dark"] .tp-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)}
 </style>
 </head>
 <body>
@@ -1685,12 +1747,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>
         思维导图
       </button>
-    </div>
-
-    <!-- 最近任务（有历史才出现，第一次进来是空的） -->
-    <div class="recent" id="recentTasks" hidden>
-      <span class="recent-label">最近任务</span>
-      <div class="recent-list" id="recentList"></div>
     </div>
 
     <section class="cases">
@@ -2176,6 +2232,7 @@
       });
     },
     post: function (path, body) { return api.request('POST', path, body || {}); },
+    del: function (path) { return api.request('DELETE', path); },
     get: function (path) { return api.request('GET', path); }
   };
 
@@ -2409,6 +2466,7 @@
         });
       },
       post: function (path, body) { return api.request('POST', path, body || {}); },
+      del: function (path) { return api.request('DELETE', path); },
       get: function (path) { return api.request('GET', path); }
     };
     try { api.token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
@@ -3347,8 +3405,10 @@
     setTimeout(function () { if (task) task.focus(); }, 90);
   }
 
-  /* ---------- 首页「最近任务」：有历史才出现 ---------- */
-  var ICON_DOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h7.5L19 9v11.5H6z"/><path d="M13 3.5V9h5.5"/></svg>';
+  /* ---------- 「最近任务」已并入左上角「+」的任务面板；这里只负责同步刷新 ---------- */
+  function refreshRecent() {
+    if (taskPanel) fillTaskList();
+  }
   function relTimeStr(src) {
     var s = String(src || '').trim().replace(' ', 'T');
     if (!s) return '';
@@ -3364,28 +3424,6 @@
     if (d < 7 * 86400000) return Math.round(d / 86400000) + ' 天前';
     var dt = new Date(t);
     return (dt.getMonth() + 1) + '-' + dt.getDate();
-  }
-  function refreshRecent() {
-    var box = document.getElementById('recentTasks');
-    var list = document.getElementById('recentList');
-    if (!box || !list) return;
-    if (!window.EC || window.EC.offline) { box.hidden = true; return; }
-    window.EC.get('/conversations').then(function (r) {
-      var items = ((r.ok && r.data.items) || []).filter(function (it) {
-        return it && it.id && String(it.title || '').trim() && String(it.id).indexOf('feat_') !== 0;
-      }).slice(0, 4);
-      if (!items.length) { box.hidden = true; list.innerHTML = ''; return; }
-      list.innerHTML = items.map(function (it) {
-        return '<button type="button" class="recent-item" data-conv="' + esc(it.id) + '">' +
-          '<span class="ri-ico">' + ICON_DOC + '</span>' +
-          '<span class="ri-t">' + esc(String(it.title || '').slice(0, 30)) + '</span>' +
-          '<span class="ri-s">' + esc(relTimeStr(it.updated_at)) + '</span></button>';
-      }).join('');
-      [].forEach.call(list.querySelectorAll('[data-conv]'), function (b) {
-        b.addEventListener('click', function () { loadConversation(b.getAttribute('data-conv')); });
-      });
-      box.hidden = false;
-    }).catch(function () {});
   }
 
   /* ---------- 请求模型 ---------- */
@@ -3753,29 +3791,145 @@
     return statusPromise;
   }
 
-  /* ---------- 历史会话 ---------- */
-  var menu = null;
-  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
-  function openHistory() {
-    if (menu) { closeMenu(); return; }
-    var bar = document.querySelector('.chat-bar');
-    menu = document.createElement('div');
-    menu.className = 'chat-menu';
-    menu.innerHTML = '<div class="empty">加载中…</div>';
-    bar.appendChild(menu);
+  /* ---------- 任务面板：左上角「+」和对话里的「历史」共用 ---------- */
+  var taskPanel = null;
+  function closeMenu() { if (taskPanel) { taskPanel.remove(); taskPanel = null; } }
+
+  var ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  var ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9.5 7V5.4h5V7M7.2 7l.7 12h8.2l.7-12"/><path d="M10.6 10.6v4.8M13.4 10.6v4.8"/></svg>';
+
+  function openTaskPanel(anchor) {
+    if (taskPanel) { closeMenu(); return; }
+    taskPanel = document.createElement('div');
+    taskPanel.className = 'task-panel';
+    taskPanel.innerHTML =
+      '<div class="tp-head"><b>任务</b><button class="tp-x" data-tp="close" aria-label="关闭">✕</button></div>' +
+      '<button class="tp-new" data-tp="new">' + ICON_PLUS + '<span>新建任务</span></button>' +
+      '<div class="tp-list-wrap"><div class="tp-label">历史任务</div>' +
+        '<div class="tp-list" data-tp="list"><div class="tp-empty">读取中…</div></div></div>';
+    document.body.appendChild(taskPanel);
+    placePanel(anchor);
+    fillTaskList();
+    taskPanel.addEventListener('click', onPanelClick);
+  }
+
+  function placePanel(anchor) {
+    if (!taskPanel) return;
+    var w = 296;
+    var r = (anchor && anchor.getBoundingClientRect) ? anchor.getBoundingClientRect() : null;
+    var left = r ? (r.right + 10) : 74;
+    var top = r ? (r.top - 8) : 56;
+    left = Math.max(10, Math.min(left, window.innerWidth - w - 10));
+    top = Math.max(10, Math.min(top, window.innerHeight - 180));
+    taskPanel.style.width = w + 'px';
+    taskPanel.style.left = left + 'px';
+    taskPanel.style.top = top + 'px';
+    taskPanel.style.maxHeight = Math.max(220, window.innerHeight - top - 18) + 'px';
+  }
+
+  function fillTaskList() {
+    var list = taskPanel && taskPanel.querySelector('[data-tp="list"]');
+    if (!list) return;
+    if (!window.EC || window.EC.offline) {
+      list.innerHTML = '<div class="tp-empty">离线模式下没有历史任务</div>';
+      return;
+    }
     window.EC.get('/conversations').then(function (r) {
-      if (!menu) return;
+      if (!taskPanel) return;
+      var list2 = taskPanel.querySelector('[data-tp="list"]');
+      if (!list2) return;
       var items = (r.ok && r.data.items) || [];
-      if (!items.length) { menu.innerHTML = '<div class="empty">还没有历史会话</div>'; return; }
-      menu.innerHTML = items.map(function (it) {
-        return '<button type="button" data-conv="' + esc(it.id) + '">' + esc(it.title || '未命名会话') +
-          ' <span style="color:#b3adba">· ' + esc(relTimeStr(it.updated_at)) + '</span></button>';
+      if (!items.length) {
+        list2.innerHTML = '<div class="tp-empty">还没有历史任务<br>问一个问题就会自动记下来</div>';
+        return;
+      }
+      list2.innerHTML = items.map(function (it) {
+        var id = esc(it.id);
+        return '<div class="tp-item">' +
+          '<button class="tp-open" data-tp="open" data-conv="' + id + '">' +
+            '<span class="tp-t">' + esc(String(it.title || '未命名任务').slice(0, 46)) + '</span>' +
+            '<span class="tp-s">' + esc(relTimeStr(it.updated_at)) + '</span>' +
+          '</button>' +
+          '<button class="tp-del" data-tp="del" data-conv="' + id + '" title="删除这条历史" aria-label="删除">' +
+            ICON_TRASH + '</button>' +
+        '</div>';
       }).join('');
-      [].forEach.call(menu.querySelectorAll('[data-conv]'), function (b) {
-        b.addEventListener('click', function () { loadConversation(b.getAttribute('data-conv')); });
-      });
+    }).catch(function () {
+      if (!taskPanel) return;
+      var l3 = taskPanel.querySelector('[data-tp="list"]');
+      if (l3) l3.innerHTML = '<div class="tp-empty">读取失败，稍后再试</div>';
     });
   }
+
+  function onPanelClick(e) {
+    var el = (e.target && e.target.closest) ? e.target.closest('[data-tp]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-tp');
+    if (act === 'close') { closeMenu(); return; }
+    if (act === 'new') { closeMenu(); newChat(); return; }
+    if (act === 'open') {
+      e.stopPropagation();
+      closeMenu();
+      loadConversation(el.getAttribute('data-conv'));
+      return;
+    }
+    if (act === 'del') { e.stopPropagation(); askDelete(el); return; }
+    if (act === 'del-yes') { e.stopPropagation(); doDelete(el.getAttribute('data-conv'), el); return; }
+    if (act === 'del-no') {
+      e.stopPropagation();
+      var row = el.closest('.tp-item');
+      if (row) row.classList.remove('confirming');
+      fillTaskList();
+      return;
+    }
+  }
+
+  function askDelete(btn) {
+    var row = btn.closest('.tp-item');
+    if (!row || row.classList.contains('confirming')) return;
+    row.classList.add('confirming');
+    var id = esc(btn.getAttribute('data-conv'));
+    row.innerHTML = '<span class="tp-cf">删除这条？</span>' +
+      '<button class="tp-cf-yes" data-tp="del-yes" data-conv="' + id + '">删除</button>' +
+      '<button class="tp-cf-no" data-tp="del-no">取消</button>';
+  }
+
+  function doDelete(id, el) {
+    if (!window.EC || typeof window.EC.del !== 'function') { say('当前版本不支持删除，刷新页面再试'); return; }
+    var row = el.closest('.tp-item');
+    if (row) row.innerHTML = '<span class="tp-cf">正在删除…</span>';
+    window.EC.del('/conversations?id=' + encodeURIComponent(id)).then(function (r) {
+      if (!r.ok) {
+        say('删除失败：' + ((r.data && r.data.error) || ('HTTP ' + r.status)));
+        fillTaskList();
+        return;
+      }
+      var cur = '';
+      try { cur = localStorage.getItem('educlaw.conv') || ''; } catch (e) {}
+      if (cur === id) {
+        state.convId = '';
+        state.messages = [];
+        try { localStorage.removeItem('educlaw.conv'); } catch (e) {}
+        scroll.innerHTML = '';
+        titleEl.textContent = '新会话';
+        exitChat();
+      }
+      say('已删除这条历史任务');
+      fillTaskList();
+    }, function () {
+      say('删除失败，网络异常');
+      fillTaskList();
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!taskPanel) return;
+    if (taskPanel.contains(e.target)) return;
+    if (e.target.closest && (e.target.closest('#chatHistoryBtn') || e.target.closest('.rail-btn[data-panel="newchat"]'))) return;
+    closeMenu();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+
   function loadConversation(id, silent) {
     closeMenu();
     if (state.streaming) { try { stop(); } catch (e) {} }
@@ -3811,11 +3965,9 @@
   /* ---------- 事件绑定 ---------- */
   document.getElementById('chatBack').addEventListener('click', exitChat);
   document.getElementById('chatNewBtn').addEventListener('click', newChat);
-  document.getElementById('chatHistoryBtn').addEventListener('click', openHistory);
-  document.addEventListener('click', function (e) {
-    if (!menu) return;
-    if (menu.contains(e.target) || e.target.closest('#chatHistoryBtn')) return;
-    closeMenu();
+  document.getElementById('chatHistoryBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    openTaskPanel(this);
   });
 
   scroll.addEventListener('click', function (e) {
@@ -3835,6 +3987,7 @@
 
   window.__ecAsk = ask;
   window.__ecNewChat = newChat;
+  window.__ecTaskPanel = { open: openTaskPanel, close: closeMenu, refresh: fillTaskList };
   window.__ecRestore = function () { return restoreLast(true); };
   window.__ecRecent = refreshRecent;
   window.__ecChatStatus = refreshStatus;
@@ -4401,9 +4554,10 @@
       var key = el.getAttribute('data-panel');
       if (key === 'home') { closePanel(); focusTask(); say('已回到 EduClaw 首页'); return; }
       if (key === 'newchat') {
-        /* 参考主流 AI 界面：点「+」直接开一个新任务，不再弹面板 */
+        /* 参考主流 AI 界面：左上角「+」弹出「新建任务 + 历史任务」面板 */
         closePanel();
-        if (typeof window.__ecNewChat === 'function') window.__ecNewChat();
+        if (window.__ecTaskPanel && typeof window.__ecTaskPanel.open === 'function') window.__ecTaskPanel.open(el);
+        else if (typeof window.__ecNewChat === 'function') window.__ecNewChat();
         return;
       }
       if (currentKey === key) { closePanel(); return; }

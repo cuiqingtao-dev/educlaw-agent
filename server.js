@@ -754,6 +754,20 @@ async function apiConversations(req, res) {
   return sendJSON(res, 200, { ok: true, items });
 }
 
+/* 删除单个会话（连同它的消息与工具调用记录） */
+async function apiDeleteConversation(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const id = url.searchParams.get('id');
+  if (!id) return fail(res, 400, 'BAD_ID', '缺少会话 id');
+  const row = db.prepare('SELECT id, title FROM conversations WHERE id = ?').get(id);
+  if (!row) return fail(res, 404, 'NOT_FOUND', '会话不存在');
+  try { db.prepare('DELETE FROM messages WHERE conv_id = ?').run(id); } catch (e) {}
+  try { db.prepare('DELETE FROM tool_calls WHERE conv_id = ?').run(id); } catch (e) {}
+  db.prepare('DELETE FROM conversations WHERE id = ?').run(id);
+  console.log(`[删除会话] ${id} ${String(row.title || '').slice(0, 20)}`);
+  return sendJSON(res, 200, { ok: true, id });
+}
+
 /* ============================== 静态资源 ============================== */
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -810,7 +824,8 @@ const ROUTES = {
   'GET /api/chat/status': apiChatStatus,
   'GET /api/tools': apiTools,
   'POST /api/chat': apiChat,
-  'GET /api/conversations': apiConversations
+  'GET /api/conversations': apiConversations,
+  'DELETE /api/conversations': apiDeleteConversation
 };
 
 /* ---------- 跨域：前端与后端不同域时用，EC_CORS_ORIGIN 控制 ---------- */
@@ -823,7 +838,7 @@ function applyCors(req, res) {
   res.setHeader('Access-Control-Allow-Origin', allow);
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   /* 双击本地文件（file://，Origin: null）访问本机服务时，Chrome 的私有网络访问要求这个头 */
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Max-Age', '86400');
