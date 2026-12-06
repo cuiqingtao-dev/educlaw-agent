@@ -4935,7 +4935,28 @@
 
   /* ---------------- 功能定义 ---------------- */
   var SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '道德与法治', '科学', '信息技术', '音乐', '美术', '体育'];
-  var GRADES = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三'];
+  var GRADES = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三', '大一', '大二', '大三', '大四'];
+
+  /* 注册时填的年级/学科，用作功能表单的默认值 */
+  function myGrade() {
+    var u = curUser();
+    return String((u && u.grade) || '').trim();
+  }
+  function gradeOptions(cur) {
+    var list = GRADES.slice();
+    var mine = myGrade();
+    if (mine && list.indexOf(mine) < 0) list.unshift(mine);   /* 注册里的写法不在列表里也照样会出现 */
+    var pick = cur || mine || '初二';
+    return list.map(function (v) {
+      var isMine = mine && v === mine;
+      return '<option value="' + esc(v) + '"' + (v === pick ? ' selected' : '') + '>' +
+        esc(v) + (isMine ? '（注册时填的）' : '') + '</option>';
+    }).join('');
+  }
+  function gradeLabel() {
+    var mine = myGrade();
+    return '年级' + (mine ? '（注册：' + esc(mine) + '）' : '');
+  }
 
   function opts(list, cur) {
     return list.map(function (v) {
@@ -4960,7 +4981,7 @@
       placeholder: '填好左边几项，点「生成教案」：会自动输出<b>教学目标 · 重难点 · 教学过程 · 分层作业 · 板书设计</b>，可直接复制或用。',
       form: function () {
         return '<div class="fx-f"><label>学科</label><input name="subject" placeholder="自己填，例如：语文 / 心理健康（可留空）" /></div>' +
-          '<div class="fx-f"><label>年级</label><select name="grade">' + opts(GRADES, '初二') + '</select></div>' +
+          '<div class="fx-f"><label>' + gradeLabel() + '</label><select name="grade">' + gradeOptions() + '</select></div>' +
           '<div class="fx-f"><label>课题</label><input name="topic" placeholder="例如：背影 / 一元二次方程" /></div>' +
           '<div class="fx-f"><label>课时</label><select name="periods">' + opts(['1 课时', '2 课时', '3 课时', '大单元 4 课时'], '1 课时') + '</select></div>' +
           '<div class="fx-f"><label>课型</label><select name="type">' + opts(['新授课', '复习课', '习题课', '实验课', '公开课'], '新授课') + '</select></div>' +
@@ -4996,7 +5017,7 @@
       form: function () {
         return '<div class="fx-f"><label>知识点 / 主题</label><input name="topic" placeholder="例如：光合作用 / 二次函数" /></div>' +
           '<div class="fx-f"><label>学科</label><select name="subject">' + opts(SUBJECTS, '生物') + '</select></div>' +
-          '<div class="fx-f"><label>年级</label><select name="grade">' + opts(GRADES, '初二') + '</select></div>' +
+          '<div class="fx-f"><label>' + gradeLabel() + '</label><select name="grade">' + gradeOptions() + '</select></div>' +
           '<div class="fx-f"><label>一级分支数</label><select name="branches">' + opts(['3 个', '4 个', '5 个', '6 个'], '4 个') + '</select></div>' +
           '<div class="fx-f"><label>层级</label><select name="levels">' + opts(['2 层', '3 层'], '3 层') + '</select></div>' +
           '<button class="fx-go" data-fx="run">生成导图</button>' +
