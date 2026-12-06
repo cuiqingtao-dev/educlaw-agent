@@ -479,8 +479,9 @@
   .pn-label{font-size:11px;color:#a49dae;margin:3px 3px 0;letter-spacing:.3px}
   .pn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .pn-tile{
-    display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;cursor:pointer;
-    background:#fff;border:1px solid rgba(64,44,86,.07);border-radius:14px;padding:11px;font-family:inherit;
+    display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;cursor:pointer;
+    justify-content:center;min-height:64px;
+    background:#fff;border:1px solid rgba(64,44,86,.07);border-radius:14px;padding:12px 13px;font-family:inherit;
     transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease;
   }
   .pn-tile:hover{transform:translateY(-2px);border-color:rgba(123,99,184,.32);box-shadow:0 16px 28px -22px rgba(74,44,98,.7)}
@@ -995,6 +996,7 @@
   .pn-hero .ph-tx span{font-size:10.5px;color:#9b94a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pn-tile{position:relative}
   .pn-tile.own{border-color:rgba(123,99,184,.34);box-shadow:0 12px 26px -22px rgba(111,88,176,.95)}
+  .pn-tile.own b{padding-right:26px}
   .pn-tile.own::after{content:"专属";position:absolute;top:7px;right:7px;font-size:9px;letter-spacing:.4px;
     padding:1px 5px;border-radius:20px;color:#7a5fc0;background:rgba(139,115,201,.14)}
 
@@ -4089,26 +4091,24 @@
           ['学习报告', '阶段总结与下步建议', 'chart']
         ];
 
+        /* 磁贴不再带图标：只保留名称 + 一行说明，点击行为不变 */
         function tile(it) {
           var act = it[2] === 'own' ? 'feature' : 'fill';
           var attr = act === 'feature'
             ? ' data-feature="' + it[4] + '"'
             : '';
           return '<button class="pn-tile' + (it[2] === 'own' ? ' own' : '') + '" data-act="' + act + '"' + attr + '>' +
-            '<span class="t-ico">' + (ICON[it[3]] || ICON.doc) + '</span>' +
             '<b>' + it[0] + '</b><span>' + it[1] + '</span></button>';
         }
 
         var commonHtml = '<p class="pn-label">通用功能</p>' +
           '<div class="pn-grid">' + common.map(function (c) {
             return '<button class="pn-tile" data-act="fill">' +
-              '<span class="t-ico">' + (ICON[c[2]] || ICON.doc) + '</span>' +
               '<b>' + c[0] + '</b><span>' + c[1] + '</span></button>';
           }).join('') + '</div>';
 
         function zxTile(name, sub, icon, key) {
           return '<button class="pn-tile zx-tile" data-act="zx" data-zx="' + key + '">' +
-            '<span class="t-ico">' + (ICON[icon] || ICON.doc) + '</span>' +
             '<b>' + name + '</b><span>' + sub + '</span></button>';
         }
         var zxHtml = '<p class="pn-label">智学助教后端（外部 Agent 接口）</p>' +
