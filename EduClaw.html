@@ -3447,6 +3447,16 @@
     setStreaming(true);
 
     var pending = null, lastPaint = 0;
+
+    /* 首次出字之前先给个「正在思考 + 秒表」，避免二三十秒空白让人以为答不出来 */
+    var t0 = Date.now();
+    var ticker = setInterval(function () {
+      var em = target.mdEl.querySelector('em');
+      if (em) em.textContent = Math.round((Date.now() - t0) / 1000) + 's';
+    }, 400);
+    target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在思考…<em>0s</em></p>';
+    function stopTicker() { if (ticker) { clearInterval(ticker); ticker = null; } }
+
     function paint(force) {
       var now = Date.now();
       if (!force && now - lastPaint < 70) {
@@ -3454,7 +3464,8 @@
         return;
       }
       lastPaint = now;
-      target.mdEl.innerHTML = renderMarkdown(full);
+      if (full) stopTicker();
+      target.mdEl.innerHTML = full ? renderMarkdown(full) : target.mdEl.innerHTML;
       scrollBottom();
     }
 
@@ -3579,11 +3590,13 @@
       }
       return pump();
     }).then(function () {
+      stopTicker();
       paint(true);
       setStreaming(false);
       if (full.trim()) state.messages.push({ role: 'assistant', content: full });
       finishBot(target, full);
     }).catch(function (e) {
+      stopTicker();
       setStreaming(false);
       var aborted = e && (e.name === 'AbortError' || /abort|已停止/i.test(String(e.message || '')));
       if (aborted) {
@@ -3653,6 +3666,7 @@
       var tools = target.el.querySelector('.msg-tools');
       if (tools) tools.classList.add('always');
       if (txt) state.messages.push({ role: 'assistant', content: txt });
+      appendHistory(q, txt, 'zhixue');          /* 智学助教的问答也要进本地历史 */
       scrollBottom();
       say('智学助教已作答 · 策略：' + ((r && r.strategy) || '未知') + ' · 用时 ' + Math.round((Date.now() - t0) / 1000) + 's');
     }).catch(function (e) {
@@ -3685,6 +3699,12 @@
 
     /* 走智学助教引擎时，不依赖本地后端/模型探测 */
     var zxOn = !!(window.__ecZX && window.__ecZX.enabled());
+
+    /* 上一段如果是「教案/导图」的内部会话，聊天要另起一段，不要去污染它 */
+    if (state.convId && String(state.convId).indexOf('feat_') === 0) {
+      state.convId = '';
+      try { localStorage.removeItem('educlaw.conv'); } catch (e) {}
+    }
 
     if (!zxOn && window.EC && window.EC.offline) {
       addMsg('user', text);
@@ -3838,7 +3858,10 @@
       if (!taskPanel) return;
       var list2 = taskPanel.querySelector('[data-tp="list"]');
       if (!list2) return;
-      var items = (r.ok && r.data.items) || [];
+      var items = ((r.ok && r.data.items) || []).filter(function (it) {
+        /* feat_ 开头是「教案/导图」等生成功能的内部会话，不属于聊天任务，不列进历史 */
+        return it && it.id && String(it.id).indexOf('feat_') !== 0;
+      });
       if (!items.length) {
         list2.innerHTML = '<div class="tp-empty">还没有历史任务<br>问一个问题就会自动记下来</div>';
         return;
@@ -3848,7 +3871,7 @@
         return '<div class="tp-item">' +
           '<button class="tp-open" data-tp="open" data-conv="' + id + '">' +
             '<span class="tp-t">' + esc(String(it.title || '未命名任务').slice(0, 46)) + '</span>' +
-            '<span class="tp-s">' + esc(relTimeStr(it.updated_at)) + '</span>' +
+            '<span class="tp-s">' + (it.msg_count ? Number(it.msg_count) + ' 条 · ' : '') + esc(relTimeStr(it.updated_at)) + '</span>' +
           '</button>' +
           '<button class="tp-del" data-tp="del" data-conv="' + id + '" title="删除这条历史" aria-label="删除">' +
             ICON_TRASH + '</button>' +
@@ -3950,12 +3973,34 @@
     }, function () { if (!silent) say('读取会话失败'); });
   }
 
+  /* ---------- 把「不经过本地模型引擎」的问答也记进历史（智学助教 / 拍照 / 导图） ---------- */
+  function appendHistory(question, answer, source) {
+    var q = String(question == null ? '' : question).trim();
+    var a = String(answer == null ? '' : answer).trim();
+    if (!q || !a) return Promise.resolve(null);
+    if (!window.EC || window.EC.offline || typeof window.EC.post !== 'function') return Promise.resolve(null);
+    return window.EC.post('/conversation/append', {
+      conversationId: state.convId || '',
+      messages: [{ role: 'user', content: q }, { role: 'assistant', content: a }],
+      source: source || 'external'
+    }).then(function (r) {
+      if (r && r.ok && r.data && r.data.conversationId) {
+        state.convId = r.data.conversationId;
+        try { localStorage.setItem('educlaw.conv', state.convId); } catch (e) {}
+        if (taskPanel) fillTaskList();
+      }
+      return r;
+    }, function () { return null; });
+  }
+  window.__ecAppendHistory = appendHistory;
+
   /* 重新进入页面时自动回到最新那个任务（桌面端体验） */
   var triedRestore = false;
   function restoreLast(force) {
     if (triedRestore && !force) return;
     triedRestore = true;
     if (!state.convId) return;
+    if (String(state.convId).indexOf('feat_') === 0) return;   /* 不把生成功能的内部会话恢复成聊天 */
     if (!window.EC || window.EC.offline) return;
     var u = (typeof window.__ecUser === 'function') ? window.__ecUser() : null;
     if (!u) return;
@@ -5674,6 +5719,12 @@
     }
   }
 
+  /* 把浮层里的问答也写进同一段历史（第一条没有会话时会自动新建） */
+  function saveHistory(q, a, src) {
+    if (typeof window.__ecAppendHistory !== 'function') return;
+    try { window.__ecAppendHistory(q, a, src || 'zhixue'); } catch (e) {}
+  }
+
   function open(kind) {
     if (kind === 'reset') { doReset(); return; }
     ensureOv();
@@ -5757,6 +5808,7 @@
     chat(q).then(function (r) {
       ui.box.innerHTML = chips(r) + md((r && r.answer) || '（后端没有返回内容）');
       okAgain(r);
+      saveHistory(q, (r && r.answer) || '', 'zhixue-ask');
     }).catch(failed);
   }
 
@@ -5783,6 +5835,7 @@
         esc(mermaid) + '</pre></details>';
       ui.box.innerHTML = html;
       okAgain(r);
+      if (mermaid) saveHistory('生成「' + topic + '」的思维导图', '```\n' + mermaid + '\n```', 'zhixue-mind');
     }).catch(failed);
   }
 
@@ -5800,6 +5853,7 @@
         (q ? '<div class="zx-q">📷 识别到的题目：\n' + esc(q) + '</div>' : '<p class="fx-empty">这次没识别出文字，可以直接重拍一张更清楚的。</p>') +
         md(a || '（后端没有返回讲解内容）');
       okAgain(r);
+      saveHistory('拍照传题：' + (q || '（图片）'), a, 'zhixue-image');
     }).catch(failed);
   }
 

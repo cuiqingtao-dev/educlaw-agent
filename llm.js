@@ -42,9 +42,11 @@ const ROLE_PROMPTS = {
 
 /* 推理模式 → 采样参数与长度 */
 const MODE_PRESETS = {
-  '专家': { temperature: 0.6, maxTokens: 2600, hint: '深入推理，给完整方案' },
-  '通用': { temperature: 0.7, maxTokens: 1800, hint: '日常问答，兼顾速度' },
-  '快速': { temperature: 0.5, maxTokens: 900, hint: '简短直接' }
+  /* maxTokens 是「上限」而不是消耗量：思考型模型（专家=glm-4.5-flash）会先输出 reasoning_content，
+     额度给小了会出现 finish_reason=length 且 content 为空的「答不出来」，所以这里给足 */
+  '专家': { temperature: 0.6, maxTokens: 8000, hint: '深入推理，给完整方案' },
+  '通用': { temperature: 0.7, maxTokens: 3000, hint: '日常问答，兼顾速度' },
+  '快速': { temperature: 0.5, maxTokens: 1200, hint: '简短直接' }
 };
 
 function readConfigFile() {
@@ -171,7 +173,7 @@ async function planStep(input) {
     messages: buildAgentMessages(input),
     stream: false,
     temperature: preset.temperature,
-    max_tokens: Math.min(preset.maxTokens || config.maxTokens, 2000)
+    max_tokens: Math.min(preset.maxTokens || config.maxTokens, 8000)
   };
   if (Array.isArray(input.tools) && input.tools.length) {
     payload.tools = input.tools;
@@ -192,11 +194,22 @@ async function planStep(input) {
     throw err;
   }
   const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+  const finishReason = data.choices && data.choices[0] && data.choices[0].finish_reason;
+  let content = String(msg.content == null ? '' : msg.content);
+  const reasoning = String(msg.reasoning_content || msg.reasoning || '');
+
+  /* 思考型模型（如 glm-4.5-flash）偶尔把额度全花在 reasoning_content 上、content 为空：
+     这里不把 reasoning 当答案（那是英文思考过程，读起来很糟），交给上层用「通用」模型重答 */
+  if (!content.trim()) {
+    console.warn('[LLM] 上游空内容 · model=' + model + ' finish=' + finishReason +
+      ' reasoning=' + reasoning.length + ' 字 keys=' + Object.keys(msg).join(','));
+  }
+
   return {
     model,
-    content: msg.content || '',
+    content,
     toolCalls: Array.isArray(msg.tool_calls) ? msg.tool_calls : [],
-    finishReason: data.choices && data.choices[0] && data.choices[0].finish_reason
+    finishReason
   };
 }
 

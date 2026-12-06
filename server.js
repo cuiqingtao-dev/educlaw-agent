@@ -711,10 +711,31 @@ async function apiChat(req, res) {
   if (!finalText && !aborted) {
     try {
       const wrap = await llm.planStep({ messages: convo, tools: [], mode: body.mode, role: effectiveRole });
-      finalText = wrap.content || '（没能拿到结果，请换个问法再试一次）';
+      finalText = wrap.content || '';
+      if (finalText) console.log(`[Agent] ${convId} 收尾回答 ${finalText.length} 字`);
     } catch (e) {
-      send({ error: '生成回答失败：' + e.message });
+      console.error('[Agent] 收尾失败：' + e.message);
     }
+  }
+
+  /* 还是空：换「通用」模型把最后一句重答一次（思考型模型偶发只吐 reasoning、content 为空） */
+  if (!finalText && !aborted) {
+    try {
+      const lastUser = [...convo].reverse().find((m) => m && m.role === 'user');
+      const simple = lastUser
+        ? [{ role: 'user', content: String(lastUser.content) + '\n\n（请直接给出完整答案，不要输出思考过程）' }]
+        : convo.slice(-2);
+      const retry = await llm.planStep({ messages: simple, tools: [], mode: '通用', role: effectiveRole });
+      finalText = retry.content || '';
+      if (finalText) console.log(`[Agent] ${convId} 空答案已用通用模型重答 ${finalText.length} 字`);
+    } catch (e) {
+      console.error('[Agent] 通用模型重答失败：' + e.message);
+    }
+  }
+
+  if (!finalText && !aborted) {
+    finalText = '这次没能生成出内容。原因通常是免费模型（glm-4.5-flash）把额度都用在"思考"上了。\n\n' +
+      '**建议**：把输入框右边的「专家」换成「通用」再问一次，或者点消息下面的「重新生成」。';
   }
 
   /* 分片推送，保持"逐字出现"的体验 */
@@ -750,8 +771,34 @@ async function apiConversations(req, res) {
     const rows = db.prepare('SELECT role, content, mode, created_at FROM messages WHERE conv_id = ? ORDER BY id').all(id);
     return sendJSON(res, 200, { ok: true, conversation: conv, messages: rows });
   }
-  const items = db.prepare('SELECT id, title, updated_at FROM conversations ORDER BY updated_at DESC LIMIT 20').all();
+  /* 列表带上消息条数与最后一句话，方便区分「只有一句话」和「一整段对话」 */
+  const items = db.prepare(
+    `SELECT c.id, c.title, c.updated_at,
+            (SELECT COUNT(*) FROM messages m WHERE m.conv_id = c.id) AS msg_count,
+            (SELECT substr(m.content, 1, 40) FROM messages m
+              WHERE m.conv_id = c.id AND m.role = 'user' ORDER BY m.id DESC LIMIT 1) AS last_user
+       FROM conversations c ORDER BY c.updated_at DESC LIMIT 20`
+  ).all();
   return sendJSON(res, 200, { ok: true, items });
+}
+
+/* 把一段问答直接写进会话历史（不经过模型：智学助教的回答用它入库） */
+async function apiAppendMessages(req, res) {
+  const body = await readJSON(req);
+  const list = Array.isArray(body.messages) ? body.messages : [];
+  const clean = list
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim())
+    .map((m) => ({ role: m.role, content: String(m.content) }));
+  if (!clean.length) return fail(res, 400, 'EMPTY_MESSAGE', '没有要保存的消息');
+
+  const session = sessionOf(req);
+  const userRow = session ? db.prepare('SELECT phone FROM users WHERE id = ?').get(session.user_id) : null;
+  const userPhone = userRow ? userRow.phone : null;
+  const firstUser = clean.find((m) => m.role === 'user');
+  const convId = ensureConversation(body.conversationId, userPhone, (firstUser && firstUser.content) || '新会话');
+  clean.forEach((m) => saveMessage(convId, m.role, m.content, body.mode || null));
+  console.log(`[记录] ${convId} +${clean.length} 条（${body.source || 'external'}）`);
+  return sendJSON(res, 200, { ok: true, conversationId: convId, saved: clean.length });
 }
 
 /* 删除单个会话（连同它的消息与工具调用记录） */
@@ -825,7 +872,8 @@ const ROUTES = {
   'GET /api/tools': apiTools,
   'POST /api/chat': apiChat,
   'GET /api/conversations': apiConversations,
-  'DELETE /api/conversations': apiDeleteConversation
+  'DELETE /api/conversations': apiDeleteConversation,
+  'POST /api/conversation/append': apiAppendMessages
 };
 
 /* ---------- 跨域：前端与后端不同域时用，EC_CORS_ORIGIN 控制 ---------- */
