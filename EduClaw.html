@@ -997,6 +997,19 @@
   .pn-tile{position:relative}
   .pn-tile.own{border-color:rgba(123,99,184,.34);box-shadow:0 12px 26px -22px rgba(111,88,176,.95)}
   .pn-tile.own b{padding-right:26px}
+  /* 主入口（老师：生成教案 / 学生：生成思维导图） */
+  .pn-entry{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;width:100%;
+    cursor:pointer;font-family:inherit;border-radius:14px;padding:13px 14px;
+    background:linear-gradient(160deg,#f3ecfd,#faeef5);border:1px solid rgba(123,99,184,.26);
+    box-shadow:0 14px 26px -22px rgba(111,88,176,.9);transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease}
+  .pn-entry:hover{transform:translateY(-1px);border-color:rgba(123,99,184,.45);
+    box-shadow:0 18px 30px -22px rgba(111,88,176,1)}
+  .pn-entry b{font-size:13px;font-weight:600;color:#332e3d}
+  .pn-entry span{font-size:10.5px;color:#8d859a;line-height:1.65}
+  html[data-theme="dark"] .pn-entry{background:linear-gradient(160deg,#2c2540,#332a48);border-color:rgba(160,138,206,.3)}
+  html[data-theme="dark"] .pn-entry:hover{border-color:rgba(160,138,206,.55)}
+  html[data-theme="dark"] .pn-entry b{color:#ece8f4}
+  html[data-theme="dark"] .pn-entry span{color:#9a92ab}
   .pn-tile.own::after{content:"专属";position:absolute;top:7px;right:7px;font-size:9px;letter-spacing:.4px;
     padding:1px 5px;border-radius:20px;color:#7a5fc0;background:rgba(139,115,201,.14)}
 
@@ -1244,6 +1257,14 @@
     border-color:rgba(91,155,213,.32);color:#9dc6e8}
   html[data-theme="dark"] .chip-mind svg{color:#7fb2dd}
   html[data-theme="dark"] .chip-mind:hover{background:linear-gradient(160deg,#2d3a4b,#332a48);color:#c2def6}
+  /* 首页「生成教案」主入口（仅老师可见） */
+  .chip-lesson{background:linear-gradient(160deg,#efe7fb,#f8eef4);border-color:rgba(123,99,184,.34);color:#5a4693}
+  .chip-lesson svg{color:#7a5fc0}
+  .chip-lesson:hover{background:linear-gradient(160deg,#e8defb,#f4e7f0);color:#4a3878}
+  html[data-theme="dark"] .chip-lesson{background:linear-gradient(160deg,#332a48,#2b2440);
+    border-color:rgba(160,138,206,.4);color:#cfc0f2}
+  html[data-theme="dark"] .chip-lesson svg{color:#bda9ee}
+  html[data-theme="dark"] .chip-lesson:hover{background:linear-gradient(160deg,#3a2f52,#332a48);color:#e3d8fb}
 
   /* ================= 左上角「+」弹出的任务面板 ================= */
   .task-panel{position:fixed;z-index:80;background:#fff;border:1px solid rgba(64,44,86,.1);border-radius:16px;
@@ -1728,6 +1749,10 @@
     </form>
 
     <div class="chips">
+      <button type="button" class="chip chip-lesson" id="chipLesson" data-lesson="1" hidden title="填学科、年级、课题，直接生成一整份教案">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></svg>
+        生成教案
+      </button>
       <button type="button" class="chip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.6"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
         课程设计
@@ -1806,6 +1831,14 @@
 
   /* 快捷胶囊 */
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
+    if (chip.hasAttribute('data-lesson')) {
+      /* 生成教案：直接打开教案工作台 */
+      chip.addEventListener('click', function () {
+        if (window.__ecFeature && typeof window.__ecFeature.open === 'function') { window.__ecFeature.open('lesson'); return; }
+        say('教案功能还没加载好，刷新页面再试');
+      });
+      return;
+    }
     if (chip.hasAttribute('data-mind')) {
       /* 思维导图胶囊：直接开导图工作台，不占用输入框 */
       chip.addEventListener('click', function () {
@@ -2562,6 +2595,9 @@
     window.__EC_USER = user || null;
     var avatar = document.querySelector('.avatar-dot');
     if (avatar) avatar.title = user ? user.name + '（' + user.role + '）· 点击退出登录' : '点击退出登录';
+    /* 「生成教案」只给老师看 */
+    var chipLesson = document.getElementById('chipLesson');
+    if (chipLesson) chipLesson.hidden = !(user && user.role === '老师');
   }
   function enterApp(user, instant) {
     applyUser(user);
@@ -4063,49 +4099,18 @@
             '<span class="ph-tx"><b>' + (isT ? '老师专属工作台' : '学生专属学习台') + '</b>' +
             '<span>' + (who ? who + (meta ? ' · ' + meta : '') : '未登录 · 登录后显示专属功能') + '</span></span></div>';
 
-        /* 磁贴只做入口：点一下清空输入框并聚焦，提示词由使用者自己写 */
-        var teach = [
-          ['教案生成', '课题一键成教案，带分层作业', 'own', 'plan', 'lesson'],
-          ['课件大纲', '教学目标与课堂流程', 'fill', 'slide'],
-          ['试题生成', '按知识点出题并配答案', 'fill', 'sheet'],
-          ['作文批改', '按评分维度给修改建议', 'fill', 'book'],
-          ['学情分析', '汇总测评数据给出建议', 'fill', 'chart'],
-          ['课堂互动', '抢答 · 投票 · 随机点名', 'fill', 'spark'],
-          ['家长沟通', '温和专业的学情反馈话术', 'fill', 'bell'],
-          ['板书设计', '主板书与副板书布局', 'fill', 'grid']
-        ];
-        var learn = [
-          ['思维导图生成', '知识点一键变结构图', 'own', 'mind', 'mindmap'],
-          ['错题精讲', '讲清错因再给同类题', 'fill', 'check'],
-          ['学习计划', '按每天可用时间排周计划', 'fill', 'cal'],
-          ['知识速记', '口诀与联想记忆法', 'fill', 'spark'],
-          ['单词记忆卡', '词性 · 例句 · 联想', 'fill', 'book'],
-          ['阅读理解', '短文配题带解析', 'fill', 'doc'],
-          ['背诵助手', '拆成每日小任务', 'fill', 'sheet'],
-          ['作文素材', '事例 + 可用角度', 'fill', 'folder']
-        ];
-        var common = [
-          ['课程设计', '导入 · 精读 · 分层练习', 'doc'],
-          ['知识问答', '讲清概念与易错点', 'spark'],
-          ['翻译润色', '中英互译与表达优化', 'book'],
-          ['学习报告', '阶段总结与下步建议', 'chart']
-        ];
-
-        /* 磁贴不再带图标：只保留名称 + 一行说明，点击行为不变 */
-        function tile(it) {
-          var act = it[2] === 'own' ? 'feature' : 'fill';
-          var attr = act === 'feature'
-            ? ' data-feature="' + it[4] + '"'
-            : '';
-          return '<button class="pn-tile' + (it[2] === 'own' ? ' own' : '') + '" data-act="' + act + '"' + attr + '>' +
-            '<b>' + it[0] + '</b><span>' + it[1] + '</span></button>';
-        }
-
-        var commonHtml = '<p class="pn-label">通用功能</p>' +
-          '<div class="pn-grid">' + common.map(function (c) {
-            return '<button class="pn-tile" data-act="fill">' +
-              '<b>' + c[0] + '</b><span>' + c[1] + '</span></button>';
-          }).join('') + '</div>';
+        /* 只保留真功能入口：老师=生成教案，学生=生成思维导图 */
+        var mainEntry = isT
+          ? '<p class="pn-label">教案</p>' +
+            '<button class="pn-entry" data-act="feature" data-feature="lesson">' +
+              '<b>生成教案</b>' +
+              '<span>填学科 / 年级 / 课题，直接出：教学目标 · 重难点 · 教学过程 · 分层作业 · 板书设计</span>' +
+            '</button>'
+          : '<p class="pn-label">思维导图</p>' +
+            '<button class="pn-entry" data-act="feature" data-feature="mindmap">' +
+              '<b>生成思维导图</b>' +
+              '<span>填一个知识点，直接画成分支配色的结构图，还能导出大纲文本</span>' +
+            '</button>';
 
         function zxTile(name, sub, icon, key) {
           return '<button class="pn-tile zx-tile" data-act="zx" data-zx="' + key + '">' +
@@ -4119,19 +4124,16 @@
             zxTile('重置会话', '清空后端会话记忆', 'plus', 'reset') +
           '</div>';
 
-        /* 没登录就不猜身份：只给通用功能 + 登录入口 */
+        /* 没登录就不猜身份：只给登录入口 + 智学助教（它不依赖账号） */
         if (!u) {
           return hero +
             '<div class="pn-row" data-act="goto-login">' + ic('user') +
-            '<span class="r-tx"><b>登录后解锁专属功能</b><span>老师有「教案生成」，学生有「思维导图生成」</span></span>' +
-            '<span class="tag now">去登录</span></div>' + commonHtml + zxHtml;
+            '<span class="r-tx"><b>登录后解锁专属功能</b><span>老师有「生成教案」，学生有「生成思维导图」</span></span>' +
+            '<span class="tag now">去登录</span></div>' + zxHtml;
         }
 
-        return hero +
-          '<p class="pn-label">' + (isT ? '老师专属' : '学生专属') + '</p>' +
-          '<div class="pn-grid">' + (isT ? teach : learn).map(tile).join('') + '</div>' +
-          commonHtml + zxHtml +
-          '<p class="pn-note">带「专属」标记的功能会打开独立工作台直接生成成品；其余功能会把任务填进输入框，确认后交给 EduClaw。</p>';
+        return hero + mainEntry + zxHtml +
+          '<p class="pn-note">点「' + (isT ? '生成教案' : '生成思维导图') + '」会打开独立工作台，直接出成品；右上角「新建任务」也能开始一次普通问答。</p>';
       }
     },
 
