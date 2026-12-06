@@ -3401,7 +3401,6 @@
     }
     exitChat();
     refreshRecent();
-    say('已开始新任务');
     setTimeout(function () { if (task) task.focus(); }, 90);
   }
 
@@ -3969,7 +3968,6 @@
       titleEl.textContent = (r.data.conversation && r.data.conversation.title) || (silent ? '上次的任务' : '历史会话');
       enterChat();
       setTimeout(scrollBottom, 80);
-      say(silent ? '已恢复上次的任务，接着输入就行' : '已载入历史会话');
     }, function () { if (!silent) say('读取会话失败'); });
   }
 
@@ -4597,7 +4595,7 @@
     el.addEventListener('click', function (e) {
       e.preventDefault();
       var key = el.getAttribute('data-panel');
-      if (key === 'home') { closePanel(); focusTask(); say('已回到 EduClaw 首页'); return; }
+      if (key === 'home') { closePanel(); focusTask(); return; }
       if (key === 'newchat') {
         /* 参考主流 AI 界面：左上角「+」弹出「新建任务 + 历史任务」面板 */
         closePanel();
@@ -4633,7 +4631,6 @@
     t.dispatchEvent(new Event('input', { bubbles: true }));
     closePanel();
     t.focus();
-    say('已填入任务，确认后按 Enter 交给 EduClaw');
   }
   /* 日程：加一条（回车也行） */
   function schedAdd() {

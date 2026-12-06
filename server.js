@@ -476,6 +476,7 @@ async function apiLoginPassword(req, res) {
   }
 
   pwdClear(phone);
+  initHistoryOnLogin(user);
   const stamp = nowISO();
   db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(stamp, user.id);
   user.last_login_at = stamp;
@@ -505,6 +506,7 @@ async function apiLoginSms(req, res) {
     return fail(res, 409, 'ROLE_MISMATCH', `该手机号注册身份是「${user.role}」，请选择对应身份登录`, 'role');
   }
 
+  initHistoryOnLogin(user);
   const stamp = nowISO();
   db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(stamp, user.id);
   user.last_login_at = stamp;
@@ -512,6 +514,30 @@ async function apiLoginSms(req, res) {
   const token = createSession(user.id);
   console.log(`[登录] ${user.role} ${user.name} ${maskPhone(phone)}（短信验证码）`);
   return sendJSON(res, 200, { ok: true, token, user: publicUser(user) });
+}
+
+/* 账号首次登录：把这个账号名下的历史会话清空，让每个人第一次进来都是干净的 */
+function initHistoryOnLogin(user) {
+  if (!user || user.last_login_at) return;
+  try {
+    const convIds = db.prepare('SELECT id FROM conversations WHERE user_phone = ?').all(user.phone).map((r) => r.id);
+    if (!convIds.length) { console.log(`[首次登录] ${maskPhone(user.phone)} 没有历史，跳过`); return; }
+    const stmtMsg = db.prepare('DELETE FROM messages WHERE conv_id = ?');
+    const stmtTool = db.prepare('DELETE FROM tool_calls WHERE conv_id = ?');
+    convIds.forEach((id) => { try { stmtMsg.run(id); } catch (e) {} try { stmtTool.run(id); } catch (e) {} });
+    db.prepare('DELETE FROM conversations WHERE user_phone = ?').run(user.phone);
+    console.log(`[首次登录] 已清空 ${maskPhone(user.phone)} 的 ${convIds.length} 段历史会话`);
+  } catch (e) {
+    console.error('[首次登录] 清理历史失败：' + e.message);
+  }
+}
+
+/* 当前登录用户手机号（没登录返回 null） */
+function currentPhone(req) {
+  const s = sessionOf(req);
+  if (!s) return null;
+  const row = db.prepare('SELECT phone FROM users WHERE id = ?').get(s.user_id);
+  return row ? row.phone : null;
 }
 
 async function apiMe(req, res) {
@@ -765,8 +791,12 @@ async function apiTools(req, res) {
 async function apiConversations(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const id = url.searchParams.get('id');
+  const phone = currentPhone(req);
+  /* 每个账号只看得到自己的会话；没登录就什么都不给 */
+  if (!phone) return sendJSON(res, 200, { ok: true, items: [], messages: [], anonymous: true });
+
   if (id) {
-    const conv = db.prepare('SELECT id, title, created_at, updated_at FROM conversations WHERE id = ?').get(id);
+    const conv = db.prepare('SELECT id, title, created_at, updated_at FROM conversations WHERE id = ? AND user_phone = ?').get(id, phone);
     if (!conv) return fail(res, 404, 'NOT_FOUND', '会话不存在');
     const rows = db.prepare('SELECT role, content, mode, created_at FROM messages WHERE conv_id = ? ORDER BY id').all(id);
     return sendJSON(res, 200, { ok: true, conversation: conv, messages: rows });
@@ -777,8 +807,8 @@ async function apiConversations(req, res) {
             (SELECT COUNT(*) FROM messages m WHERE m.conv_id = c.id) AS msg_count,
             (SELECT substr(m.content, 1, 40) FROM messages m
               WHERE m.conv_id = c.id AND m.role = 'user' ORDER BY m.id DESC LIMIT 1) AS last_user
-       FROM conversations c ORDER BY c.updated_at DESC LIMIT 20`
-  ).all();
+       FROM conversations c WHERE c.user_phone = ? ORDER BY c.updated_at DESC LIMIT 20`
+  ).all(phone);
   return sendJSON(res, 200, { ok: true, items });
 }
 
@@ -806,7 +836,9 @@ async function apiDeleteConversation(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const id = url.searchParams.get('id');
   if (!id) return fail(res, 400, 'BAD_ID', '缺少会话 id');
-  const row = db.prepare('SELECT id, title FROM conversations WHERE id = ?').get(id);
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '登录状态已失效，请重新登录');
+  const row = db.prepare('SELECT id, title FROM conversations WHERE id = ? AND user_phone = ?').get(id, phone);
   if (!row) return fail(res, 404, 'NOT_FOUND', '会话不存在');
   try { db.prepare('DELETE FROM messages WHERE conv_id = ?').run(id); } catch (e) {}
   try { db.prepare('DELETE FROM tool_calls WHERE conv_id = ?').run(id); } catch (e) {}
