@@ -4959,7 +4959,7 @@
       topicLabel: '课题',
       placeholder: '填好左边几项，点「生成教案」：会自动输出<b>教学目标 · 重难点 · 教学过程 · 分层作业 · 板书设计</b>，可直接复制或用。',
       form: function () {
-        return '<div class="fx-f"><label>学科</label><select name="subject">' + opts(SUBJECTS, '语文') + '</select></div>' +
+        return '<div class="fx-f"><label>学科</label><input name="subject" placeholder="自己填，例如：语文 / 心理健康（可留空）" /></div>' +
           '<div class="fx-f"><label>年级</label><select name="grade">' + opts(GRADES, '初二') + '</select></div>' +
           '<div class="fx-f"><label>课题</label><input name="topic" placeholder="例如：背影 / 一元二次方程" /></div>' +
           '<div class="fx-f"><label>课时</label><select name="periods">' + opts(['1 课时', '2 课时', '3 课时', '大单元 4 课时'], '1 课时') + '</select></div>' +
@@ -4969,7 +4969,9 @@
           '<p class="fx-tip">结果会同时存进对话历史（会话名 feat_lesson_手机号），随时能翻回去改。</p>';
       },
       build: function (v) {
-        return '你是资深' + v.subject + '教师。请为' + v.grade + '学生写一份可直接使用的「' + v.type + '」教案。\n' +
+        var subj = String(v.subject || '').trim();
+        return (subj ? '你是资深' + subj + '教师。' : '你是资深教师。') +
+          '请为' + v.grade + '学生写一份可直接使用的「' + v.type + '」教案。\n' +
           '课题：《' + v.topic + '》；课时：' + v.periods + '。' +
           (v.note ? '\n补充要求：' + v.note : '') + '\n\n' +
           '输出要求（严格遵守）：\n' +
