@@ -87,22 +87,20 @@
   .stage{
     position:relative;z-index:2;margin-left:var(--rail-w);
     display:flex;justify-content:center;align-items:center;
-    padding:56px 28px;
+    padding:56px 28px 72px;
     min-height:100vh;
   }
-  .col{width:100%;max-width:724px;display:flex;flex-direction:column;margin-block:auto}
+  /* 首页只有「标题 + 输入框 + 胶囊」三块，稍微收窄并留出呼吸感，视觉重心略微上移 */
+  .col{width:100%;max-width:700px;display:flex;flex-direction:column;margin-block:auto}
   @media (max-height:700px){
     .stage{align-items:flex-start;padding-top:44px;padding-bottom:44px}
+    .col.chatting{height:calc(100vh - 88px);height:calc(100dvh - 88px)}
   }
 
   .brand{
-    margin:0 0 26px;text-align:center;font-size:46px;font-weight:700;
-    letter-spacing:-1.4px;color:#29252f;line-height:1.1;
+    margin:0 0 30px;text-align:center;font-size:46px;font-weight:700;
+    letter-spacing:-1.2px;color:#29252f;line-height:1.1;
     user-select:none;
-  }
-  .brand .caret{
-    display:inline-block;margin-left:3px;transform:translateY(-1px);
-    color:#29252f;animation:blink 1.15s steps(1,end) infinite;
   }
   @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
 
@@ -177,7 +175,7 @@
   }
 
   /* ---------- chips ---------- */
-  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:20px 0 36px}
+  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:26px 0 0}
   .chip{
     display:inline-flex;align-items:center;gap:7px;
     padding:7px 14px;border-radius:12px;cursor:pointer;
@@ -614,15 +612,16 @@
   :focus-visible{outline:2px solid rgba(123,99,184,.55);outline-offset:2px;border-radius:8px}
 
   @media (max-width:860px){
-    .stage{padding:64px 20px 48px}
+    .stage{padding:64px 20px 56px}
     .brand{font-size:38px}
+    .col.chatting{height:calc(100vh - 120px);height:calc(100dvh - 120px)}
   }
   @media (max-width:680px){
     :root{--rail-w:50px}
-    .stage{padding:44px 16px 40px}
-    .brand{font-size:32px;margin-bottom:20px}
-    .cards{grid-template-columns:1fr 1fr}
-    .chips{gap:8px;margin:16px 0 28px}
+    .stage{padding:44px 16px 44px}
+    .brand{font-size:32px;margin-bottom:22px}
+    .col.chatting{height:calc(100vh - 88px);height:calc(100dvh - 88px)}
+    .chips{gap:8px;margin:18px 0 0}
     .chip{font-size:12px;padding:6px 11px}
   }
   @media (max-width:460px){
@@ -635,10 +634,10 @@
 
   /* ---------- 问答视图 ---------- */
   .chat{display:none;flex-direction:column;gap:12px;min-height:0}
-  .col.chatting{height:calc(100vh - 112px);justify-content:flex-end;gap:12px}
+  /* 对话模式：高度 = 视口 - stage 上下 padding（桌面 56+72） */
+  .col.chatting{height:calc(100vh - 128px);height:calc(100dvh - 128px);justify-content:flex-end;gap:12px}
   .col.chatting .brand,
-  .col.chatting .chips,
-  .col.chatting .cases{display:none}
+  .col.chatting .chips{display:none}
   .col.chatting .chat{display:flex;flex:1;min-height:0}
   .col.chatting .composer{margin-top:auto;flex:0 0 auto}
 
@@ -1316,7 +1315,7 @@
 <section class="login" id="loginView">
   <div class="login-inner">
     <div class="login-brand">
-      <h1>EduClaw<span class="caret">_</span></h1>
+      <h1>EduClaw</h1>
       <p>教师与学生的 AI 教学工作台</p>
     </div>
 
@@ -1411,7 +1410,7 @@
 <section class="login register" id="registerView" hidden>
   <div class="login-inner">
     <div class="login-brand">
-      <h1>EduClaw<span class="caret">_</span></h1>
+      <h1>EduClaw</h1>
       <p>创建账号，开启你的 AI 教学空间</p>
     </div>
 
@@ -1663,7 +1662,7 @@
 <!-- ============ 主内容 ============ -->
 <main class="stage">
   <div class="col">
-    <h1 class="brand">EduClaw<span class="caret">_</span></h1>
+    <h1 class="brand">EduClaw</h1>
 
     <!-- 问答视图（有对话时才显示） -->
     <section class="chat" id="chatView" aria-live="polite">
@@ -1748,110 +1747,6 @@
         思维导图
       </button>
     </div>
-
-    <section class="cases">
-      <header class="cases-head">
-        <h2>教育案例</h2>
-        <a class="more" href="#" id="moreLink">更多</a>
-      </header>
-
-      <div class="cards">
-        <!-- 案例 1 -->
-        <button type="button" class="card" data-case="初中语文阅读课">
-          <div class="thumb">
-            <div class="mock">
-              <div class="m-hero" style="padding:7px">
-                <div class="m-line lt" style="width:68%"></div>
-                <div class="m-line lt" style="width:38%;opacity:.65"></div>
-              </div>
-              <div class="m-body" style="gap:3px">
-                <div class="m-line" style="width:97%"></div>
-                <div class="m-line ac" style="width:92%"></div>
-                <div class="m-line" style="width:86%"></div>
-                <div class="m-line" style="width:94%"></div>
-                <div class="m-line" style="width:64%"></div>
-                <div class="m-line ac" style="width:88%"></div>
-                <div class="m-line" style="width:79%"></div>
-                <div class="m-line" style="width:52%"></div>
-                <div class="m-line" style="width:70%"></div>
-                <div class="m-line ac" style="width:90%"></div>
-                <div class="m-line" style="width:83%"></div>
-                <div class="m-line" style="width:44%"></div>
-              </div>
-            </div>
-          </div>
-          <p class="card-title">初中语文阅读课</p>
-          <p class="card-sub">生成导入、提问与分层练习设计</p>
-        </button>
-
-        <!-- 案例 2 -->
-        <button type="button" class="card" data-case="班级学情分析">
-          <div class="thumb">
-            <div class="mock">
-              <div class="m-card" style="flex:1">
-                <div class="m-tabs">
-                  <span class="m-tab on"></span><span class="m-tab"></span><span class="m-tab"></span><span class="m-tab"></span>
-                </div>
-                <div class="m-line" style="width:52%"></div>
-                <div class="m-row" style="gap:6px;align-items:stretch;flex:1">
-                  <div class="m-chart" style="width:44%;height:auto">
-                    <i style="height:36%;background:#7ba7e6"></i>
-                    <i style="height:58%;background:#8fbfa8"></i>
-                    <i style="height:76%;background:#7ba7e6"></i>
-                    <i style="height:44%;background:#f2b273"></i>
-                    <i style="height:64%;background:#7ba7e6"></i>
-                    <i style="height:30%;background:#8fbfa8"></i>
-                    <i style="height:70%;background:#7ba7e6"></i>
-                    <i style="height:48%;background:#f2b273"></i>
-                  </div>
-                  <div class="m-tbl" style="flex:1">
-                    <div class="tr"><span class="td hd"></span><span class="td hd"></span><span class="td hd"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                    <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="m-line" style="width:78%"></div>
-              <div class="m-line ac" style="width:46%"></div>
-            </div>
-          </div>
-          <p class="card-title">班级学情分析</p>
-          <p class="card-sub">汇总测评数据并给出分层教学建议</p>
-        </button>
-
-        <!-- 案例 3 -->
-        <button type="button" class="card" data-case="公开课课件筹备">
-          <div class="thumb">
-            <div class="mock">
-              <div class="m-hero" style="align-items:center;text-align:center">
-                <div class="m-line lt" style="width:56%"></div>
-                <div class="m-line lt" style="width:32%;opacity:.7"></div>
-              </div>
-              <div class="m-tbl" style="gap:3px;padding:1px 0;flex:1">
-                <div class="tr"><span class="td hd" style="flex:1.4"></span><span class="td hd"></span><span class="td hd"></span></div>
-                <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                <div class="tr"><span class="td hd" style="flex:1.4"></span><span class="td"></span><span class="td"></span></div>
-                <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-                <div class="tr"><span class="td"></span><span class="td"></span><span class="td"></span></div>
-              </div>
-              <div class="m-row" style="gap:4px;margin-top:auto">
-                <div class="m-foot" style="flex:1"></div>
-                <div class="m-line soft" style="flex:.6;height:8px;border-radius:2px"></div>
-              </div>
-            </div>
-          </div>
-          <p class="card-title">公开课课件筹备</p>
-          <p class="card-sub">生成课件大纲、讲解与课堂互动素材</p>
-        </button>
-      </div>
-    </section>
   </div>
 </main>
 </div><!-- /#appView -->
@@ -1957,7 +1852,7 @@
   document.addEventListener('click', function () { pick.classList.remove('open'); modelBtn.setAttribute('aria-expanded', 'false'); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pick.classList.remove('open'); });
 
-  /* 附件 / 语音 / 更多 / 案例 */
+  /* 附件 / 语音 */
   document.getElementById('plusBtn').addEventListener('click', function () {
     if (window.__ecZX && typeof window.__ecZX.open === 'function') { window.__ecZX.open('image'); return; }
     say('演示页面：这里可以上传课件、试卷或图片');
@@ -1967,18 +1862,6 @@
     say('拍照传题还没加载好，刷新页面再试');
   });
   document.getElementById('micBtn').addEventListener('click', function () { say('演示页面：语音输入尚未接入'); });
-  document.getElementById('moreLink').addEventListener('click', function (e) { e.preventDefault(); say('演示页面：更多教育案例'); });
-
-  /* 教育案例：点一下只聚焦输入框，让用户自己写需求（不再自动发送预制提示词） */
-  Array.prototype.forEach.call(document.querySelectorAll('.card'), function (card) {
-    card.addEventListener('click', function () {
-      var t = document.getElementById('task');
-      if (!t) return;
-      t.value = '';
-      sync();
-      t.focus();
-    });
-  });
 
   /* 左侧图标栏的交互由「侧边抽屉」脚本统一接管 */
 })();
