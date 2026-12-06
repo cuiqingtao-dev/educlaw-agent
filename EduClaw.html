@@ -1727,19 +1727,19 @@
     </form>
 
     <div class="chips">
-      <button type="button" class="chip" data-task="帮我设计一堂初中语文阅读课，包含导入、精读环节与分层练习">
+      <button type="button" class="chip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.6"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
         课程设计
       </button>
-      <button type="button" class="chip" data-task="为《荷塘月色》生成一个可交互的教学网页，含重点段落批注">
+      <button type="button" class="chip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><path d="M3.5 9h17M7.5 12.5h4v3.5h-4z"/></svg>
         教学网页
       </button>
-      <button type="button" class="chip" data-task="汇总本次月考数据，分析班级学情并给出分层教学建议">
+      <button type="button" class="chip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18.5L9 11l4 3.5 7-8"/><path d="M15.5 6.5H20V11"/></svg>
         学情分析
       </button>
-      <button type="button" class="chip" data-task="生成一份公开课课件大纲，含教学目标、活动流程与课后作业">
+      <button type="button" class="chip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.4"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>
         课件大纲
       </button>
@@ -1919,10 +1919,10 @@
       return;
     }
     chip.addEventListener('click', function () {
-      task.value = chip.getAttribute('data-task') || chip.textContent.trim();
+      /* 不再替用户写提示词：清空输入框、聚焦，让使用者自己描述需求 */
+      task.value = '';
       sync();
       task.focus();
-      task.setSelectionRange(task.value.length, task.value.length);
     });
   });
 
@@ -1969,18 +1969,14 @@
   document.getElementById('micBtn').addEventListener('click', function () { say('演示页面：语音输入尚未接入'); });
   document.getElementById('moreLink').addEventListener('click', function (e) { e.preventDefault(); say('演示页面：更多教育案例'); });
 
-  /* 教育案例：点一下直接把示例问题交给 Agent */
-  var CASE_PROMPTS = {
-    '初中语文阅读课': '帮我设计一堂初中语文阅读课，包含导入、精读环节与分层练习。',
-    '班级学情分析': '帮我做一次班级学情分析：先说明需要哪些数据，再给出分层教学建议。',
-    '公开课课件筹备': '帮我筹备一节公开课：给出课件大纲、讲解要点与课堂互动设计。'
-  };
+  /* 教育案例：点一下只聚焦输入框，让用户自己写需求（不再自动发送预制提示词） */
   Array.prototype.forEach.call(document.querySelectorAll('.card'), function (card) {
     card.addEventListener('click', function () {
-      var name = card.getAttribute('data-case');
-      var prompt = CASE_PROMPTS[name] || ('帮我做一个「' + name + '」的教学任务');
-      if (typeof window.__ecAsk === 'function') window.__ecAsk(prompt);
-      else say('已选择案例：' + name);
+      var t = document.getElementById('task');
+      if (!t) return;
+      t.value = '';
+      sync();
+      t.focus();
     });
   });
 
@@ -4182,38 +4178,39 @@
             '<span class="ph-tx"><b>' + (isT ? '老师专属工作台' : '学生专属学习台') + '</b>' +
             '<span>' + (who ? who + (meta ? ' · ' + meta : '') : '未登录 · 登录后显示专属功能') + '</span></span></div>';
 
+        /* 磁贴只做入口：点一下清空输入框并聚焦，提示词由使用者自己写 */
         var teach = [
           ['教案生成', '课题一键成教案，带分层作业', 'own', 'plan', 'lesson'],
-          ['课件大纲', '教学目标与课堂流程', 'fill', 'slide', '生成一份公开课课件大纲，含教学目标、活动流程与课后作业'],
-          ['试题生成', '按知识点出题并配答案', 'fill', 'sheet', '按「说明文阅读」知识点生成 10 道选择题，附答案解析'],
-          ['作文批改', '按评分维度给修改建议', 'fill', 'book', '批改这篇学生作文，按内容 / 结构 / 语言三个维度给建议'],
-          ['学情分析', '汇总测评数据给出建议', 'fill', 'chart', '汇总本次月考数据，分析班级学情并给出分层教学建议'],
-          ['课堂互动', '抢答 · 投票 · 随机点名', 'fill', 'spark', '为《背影》设计 3 个课堂互动环节，含提问与投票'],
-          ['家长沟通', '温和专业的学情反馈话术', 'fill', 'bell', '帮我写一条发给家长的学情反馈，语气温和，指出进步与需要配合的地方'],
-          ['板书设计', '主板书与副板书布局', 'fill', 'grid', '为《荷塘月色》设计一份板书，包含主板书与副板书布局']
+          ['课件大纲', '教学目标与课堂流程', 'fill', 'slide'],
+          ['试题生成', '按知识点出题并配答案', 'fill', 'sheet'],
+          ['作文批改', '按评分维度给修改建议', 'fill', 'book'],
+          ['学情分析', '汇总测评数据给出建议', 'fill', 'chart'],
+          ['课堂互动', '抢答 · 投票 · 随机点名', 'fill', 'spark'],
+          ['家长沟通', '温和专业的学情反馈话术', 'fill', 'bell'],
+          ['板书设计', '主板书与副板书布局', 'fill', 'grid']
         ];
         var learn = [
           ['思维导图生成', '知识点一键变结构图', 'own', 'mind', 'mindmap'],
-          ['错题精讲', '讲清错因再给同类题', 'fill', 'check', '这道题我做错了，请先指出我的思路错在哪里，再给 2 道同类练习题'],
-          ['学习计划', '按每天可用时间排周计划', 'fill', 'cal', '帮我制定本周学习计划，按每天 2 小时安排，包含复习与练习'],
-          ['知识速记', '口诀与联想记忆法', 'fill', 'spark', '把「光合作用」这个知识点做成便于记忆的口诀与联想记忆法'],
-          ['单词记忆卡', '词性 · 例句 · 联想', 'fill', 'book', '帮我生成 20 个高中英语核心词汇的记忆卡，含词性、例句与联想'],
-          ['阅读理解', '短文配题带解析', 'fill', 'doc', '给我一篇适合初二水平的英语短文，附 5 道选择题与解析'],
-          ['背诵助手', '拆成每日小任务', 'fill', 'sheet', '帮我把《岳阳楼记》拆成每天 15 分钟的背诵计划，并设计抽查方式'],
-          ['作文素材', '事例 + 可用角度', 'fill', 'folder', '给我 5 个适用于「成长」主题的作文素材，每个含事例与可用角度']
+          ['错题精讲', '讲清错因再给同类题', 'fill', 'check'],
+          ['学习计划', '按每天可用时间排周计划', 'fill', 'cal'],
+          ['知识速记', '口诀与联想记忆法', 'fill', 'spark'],
+          ['单词记忆卡', '词性 · 例句 · 联想', 'fill', 'book'],
+          ['阅读理解', '短文配题带解析', 'fill', 'doc'],
+          ['背诵助手', '拆成每日小任务', 'fill', 'sheet'],
+          ['作文素材', '事例 + 可用角度', 'fill', 'folder']
         ];
         var common = [
-          ['课程设计', '导入 · 精读 · 分层练习', 'doc', '帮我设计一堂初中语文阅读课，包含导入、精读环节与分层练习'],
-          ['知识问答', '讲清概念与易错点', 'spark', '用一个生活中的例子讲清楚什么是「函数」，并指出常见易错点'],
-          ['翻译润色', '中英互译与表达优化', 'book', '把下面这段中文译成自然流畅的英文，并说明可以优化的表达'],
-          ['学习报告', '阶段总结与下步建议', 'chart', '根据我这周的作业完成情况，写一份阶段性学习报告与下周建议']
+          ['课程设计', '导入 · 精读 · 分层练习', 'doc'],
+          ['知识问答', '讲清概念与易错点', 'spark'],
+          ['翻译润色', '中英互译与表达优化', 'book'],
+          ['学习报告', '阶段总结与下步建议', 'chart']
         ];
 
         function tile(it) {
           var act = it[2] === 'own' ? 'feature' : 'fill';
           var attr = act === 'feature'
             ? ' data-feature="' + it[4] + '"'
-            : ' data-task="' + it[4] + '"';
+            : '';
           return '<button class="pn-tile' + (it[2] === 'own' ? ' own' : '') + '" data-act="' + act + '"' + attr + '>' +
             '<span class="t-ico">' + (ICON[it[3]] || ICON.doc) + '</span>' +
             '<b>' + it[0] + '</b><span>' + it[1] + '</span></button>';
@@ -4221,7 +4218,7 @@
 
         var commonHtml = '<p class="pn-label">通用功能</p>' +
           '<div class="pn-grid">' + common.map(function (c) {
-            return '<button class="pn-tile" data-act="fill" data-task="' + c[3] + '">' +
+            return '<button class="pn-tile" data-act="fill">' +
               '<span class="t-ico">' + (ICON[c[2]] || ICON.doc) + '</span>' +
               '<b>' + c[0] + '</b><span>' + c[1] + '</span></button>';
           }).join('') + '</div>';
@@ -4321,7 +4318,7 @@
           ['学情分析师', '从成绩表看班级分层', '分析这份月考成绩，指出薄弱知识点并给分层教学建议'],
           ['命题助手', '按考点快速出卷', '按期中考点范围出一份 45 分钟的小测卷，附答案']
         ].map(function (b) {
-          return '<div class="pn-row" data-act="fill" data-task="' + b[2] + '">' + ic('spark') +
+          return '<div class="pn-row" data-act="fill">' + ic('spark') +
             '<span class="r-tx"><b>' + b[0] + '</b><span>' + b[1] + '</span></span><span class="tag">使用</span></div>';
         }).join('');
         return '<p class="pn-label">推理模式</p>' + list + '<p class="pn-label">智能体</p>' + bots;
@@ -4348,7 +4345,7 @@
         if (!list.length) {
           return addline +
             emptyBox('cal', '还没有日程', '上面加一条，或者让 AI 直接把今天的安排排出来。') +
-            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="帮我排一份今天的教学安排：按上午、下午两段，逐节列出班级、内容与要准备的材料">让 AI 排今天的安排</button></div>' +
+            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill">让 AI 排今天的安排</button></div>' +
             '<p class="pn-note">日程只存在你自己的浏览器里，没加就一直是空的。</p>';
         }
         return addline + '<p class="pn-label">今天 · ' + list.length + ' 条</p>' + list.map(function (r) {
@@ -4359,7 +4356,7 @@
             '</div>';
         }).join('') +
           '<div class="pn-actions"><button class="pn-btn" data-act="sched-clear">清空日程</button>' +
-          '<button class="pn-btn" data-act="fill" data-task="按我今天的日程，帮我把每节课的备课重点列成清单">按日程排备课清单</button></div>';
+          '<button class="pn-btn" data-act="fill">按日程排备课清单</button></div>';
       },
       after: function () {
         var inp = $('schedTitle');
@@ -4406,7 +4403,7 @@
         var total = sched.length + dlist.length + notes.length;
         if (!total) {
           return emptyBox('chart', '还没有可统计的数据', '你生成过教案 / 导图、加过日程或产生过通知之后，这里会有真实的统计。') +
-            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="帮我把本周的学情分析框架列出来：需要哪些数据、怎么解读、怎么落到分层辅导">先要一份分析框架</button></div>' +
+            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill">先要一份分析框架</button></div>' +
             '<p class="pn-note">不编造数字：这里只显示你自己产生的数据。</p>';
         }
         var kpis = '<div class="kpi-grid">' +
@@ -4424,7 +4421,7 @@
         }).join('');
         return kpis +
           (recentDone ? '<p class="pn-label">最近的成果</p>' + recentDone : '') +
-          '<div class="pn-actions"><button class="pn-btn primary" data-act="fill" data-task="根据我最近的对话和生成记录，给我一份学情小结与下一步建议">让 EduClaw 写小结</button></div>';
+          '<div class="pn-actions"><button class="pn-btn primary" data-act="fill">让 EduClaw 写小结</button></div>';
       },
       after: function () {
         var box = $('insightConvBox');
@@ -4485,7 +4482,7 @@
             '<span class="tag">打开</span></div>';
         }).join('') +
           '<div class="pn-actions"><button class="pn-btn" data-act="upload">上传课件 / 试卷</button>' +
-          '<button class="pn-btn" data-act="fill" data-task="用课件库里的《背影》精读课件，生成配套的课堂练习">生成配套练习</button></div>';
+          '<button class="pn-btn" data-act="fill">生成配套练习</button></div>';
       }
     },
 
@@ -4624,10 +4621,11 @@
     var t = $('task');
     if (t) setTimeout(function () { t.focus(); }, 60);
   }
+  /* 点应用中心的磁贴 / 面板里的快捷入口：只清空输入框并聚焦，提示词由使用者自己写 */
   function fillTask(text) {
     var t = $('task');
     if (!t) return;
-    t.value = text;
+    t.value = '';
     t.dispatchEvent(new Event('input', { bubbles: true }));
     closePanel();
     t.focus();
