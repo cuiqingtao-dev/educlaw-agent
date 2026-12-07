@@ -199,7 +199,65 @@ const toolReadCourseware = {
   }
 };
 
-const TOOLS = [toolGetTime, toolCalc, toolQueryDb, toolSearchMessages, toolListCourseware, toolReadCourseware];
+/** 7) 生成 PPT 课件（真正生成 .pptx 文件并给出下载链接） */
+const toolMakePpt = {
+  name: 'make_ppt',
+  description: '根据给定的大纲真正生成一个 .pptx 课件文件，并返回可直接点击的下载链接。用户说"做一个PPT""生成课件""帮我把这节课做成幻灯片"时必须调用本工具。生成完把返回的 url 用 Markdown 链接原样告诉用户。',
+  parameters: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', description: '课件标题，例如：《光合作用》第一课时' },
+      subtitle: { type: 'string', description: '副标题，例如：初二生物 · 人教版' },
+      theme: { type: 'string', description: '配色：default（紫）/ green（绿）/ blue（蓝）/ warm（暖橙），默认 default' },
+      slides: {
+        type: 'array',
+        description: '正文页列表（不含封面和结尾页，工具会自动加）。建议 4~12 页。',
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: '这一页的标题，例如：教学目标' },
+            bullets: { type: 'array', items: { type: 'string' }, description: '这一页的要点，每条一句话，最多 6 条' }
+          },
+          required: ['title', 'bullets']
+        }
+      }
+    },
+    required: ['title', 'slides']
+  },
+  run(args, ctx) {
+    const ppt = require('../ppt');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const crypto = require('node:crypto');
+    const slides = Array.isArray(args && args.slides) ? args.slides : [];
+    if (!slides.length) throw new Error('slides 不能为空');
+    const out = ppt.build({
+      title: args.title,
+      subtitle: args.subtitle,
+      theme: args.theme,
+      author: ctx && ctx.userPhone ? '' : '',
+      slides
+    });
+    const dataDir = (ctx && ctx.dataDir) || path.join(__dirname, '..', 'data');
+    const dir = path.join(dataDir, 'ppt');
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    const id = 'p_' + crypto.randomBytes(8).toString('hex');
+    fs.writeFileSync(path.join(dir, id + '.pptx'), out.buffer);
+    const name = String(args.title || '课件').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 50) || '课件';
+    try { fs.writeFileSync(path.join(dir, id + '.pptx.json'), JSON.stringify({ name, pages: out.pages })); } catch (e) {}
+    const base = (ctx && ctx.origin) || '';
+    return {
+      ok: true,
+      pages: out.pages,
+      bytes: out.buffer.length,
+      name: name + '.pptx',
+      url: base + '/api/ppt?id=' + id,
+      tip: '把这个 url 用 Markdown 链接给用户，例如：[点击下载课件](' + base + '/api/ppt?id=' + id + ')，点击即可下载 .pptx'
+    };
+  }
+};
+
+const TOOLS = [toolGetTime, toolCalc, toolQueryDb, toolSearchMessages, toolListCourseware, toolReadCourseware, toolMakePpt];
 
 /** 给模型看的工具定义（OpenAI / 智谱通用格式） */
 const defs = TOOLS.map((t) => ({

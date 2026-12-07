@@ -46,6 +46,7 @@ const { DatabaseSync } = require('node:sqlite');
 const sms = require('./sms');
 const llm = require('./llm');
 const tools = require('./tools');
+const ppt = require('./ppt');
 
 /* ============================== 配置 ============================== */
 /* Render / Railway 等平台注入的是 PORT（不是 EC_PORT），两者都支持 */
@@ -700,7 +701,7 @@ async function apiChat(req, res) {
     tools: tools.list().map((t) => t.name)
   });
 
-  const ctx = { db, role: effectiveRole, userPhone, convId };
+  const ctx = { db, role: effectiveRole, userPhone, convId, dataDir: DATA_DIR, origin: originOf(req) };
   const convo = messages
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
     .map((m) => ({ role: m.role, content: String(m.content || '') }));
@@ -1038,6 +1039,69 @@ async function apiDeleteFile(req, res) {
   return sendJSON(res, 200, { ok: true, id });
 }
 
+/* ============================== PPT 生成 / 下载 ============================== */
+const PPT_DIR = path.join(DATA_DIR, 'ppt');
+try { fs.mkdirSync(PPT_DIR, { recursive: true }); } catch (e) {}
+
+/* 当前请求能访问到的站点根地址（兼容 ngrok 之类的反代） */
+function originOf(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '127.0.0.1:8787').split(',')[0].trim();
+  return proto + '://' + host;
+}
+
+function safeFileName(s) {
+  return String(s || '课件').replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || '课件';
+}
+
+async function apiMakePpt(req, res) {
+  const body = await readJSON(req);
+  const slides = Array.isArray(body.slides) ? body.slides : [];
+  if (!slides.length) return fail(res, 400, 'EMPTY_SLIDES', '至少需要一页内容');
+  const result = ppt.build({
+    title: body.title,
+    subtitle: body.subtitle,
+    author: body.author || '',
+    footer: body.footer || '',
+    theme: body.theme,
+    slides
+  });
+  const id = 'p_' + crypto.randomBytes(8).toString('hex');
+  const file = path.join(PPT_DIR, id + '.pptx');
+  fs.writeFileSync(file, result.buffer);
+  /* 记住标题，下载时用作文件名 */
+  try { fs.writeFileSync(file + '.json', JSON.stringify({ name: safeFileName(body.title), pages: result.pages })); } catch (e) {}
+  console.log(`[PPT] 生成 ${id} 《${safeFileName(body.title)}》 ${result.pages} 页 ${result.buffer.length} 字节`);
+  return sendJSON(res, 200, {
+    ok: true,
+    id,
+    pages: result.pages,
+    bytes: result.buffer.length,
+    name: safeFileName(body.title) + '.pptx',
+    url: originOf(req) + '/api/ppt?id=' + id
+  });
+}
+
+async function apiGetPpt(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const id = String(url.searchParams.get('id') || '').replace(/[^a-zA-Z0-9_]/g, '');
+  if (!id) return fail(res, 400, 'BAD_ID', '缺少 id');
+  const file = path.join(PPT_DIR, id + '.pptx');
+  if (!fs.existsSync(file)) return fail(res, 404, 'NOT_FOUND', '这个 PPT 已经不存在了，请重新生成');
+  let name = '课件.pptx';
+  try {
+    const meta = JSON.parse(fs.readFileSync(file + '.json', 'utf8'));
+    if (meta && meta.name) name = meta.name + '.pptx';
+  } catch (e) {}
+  const buf = fs.readFileSync(file);
+  res.writeHead(200, {
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'Content-Length': buf.length,
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(name)
+  });
+  res.end(buf);
+}
+
 /* ============================== 路由 ============================== */const ROUTES = {
   'POST /api/sms/send': apiSmsSend,
   'POST /api/register': apiRegister,
@@ -1056,7 +1120,9 @@ async function apiDeleteFile(req, res) {
   'POST /api/conversation/append': apiAppendMessages,
   'POST /api/files': apiUploadFile,
   'GET /api/files': apiFiles,
-  'DELETE /api/files': apiDeleteFile
+  'DELETE /api/files': apiDeleteFile,
+  'POST /api/ppt': apiMakePpt,
+  'GET /api/ppt': apiGetPpt
 };
 
 /* ---------- 跨域：前端与后端不同域时用，EC_CORS_ORIGIN 控制 ---------- */

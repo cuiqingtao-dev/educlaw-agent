@@ -1276,6 +1276,28 @@
     border-color:rgba(160,138,206,.4);color:#cfc0f2}
   html[data-theme="dark"] .chip-lesson svg{color:#bda9ee}
   html[data-theme="dark"] .chip-lesson:hover{background:linear-gradient(160deg,#3a2f52,#332a48);color:#e3d8fb}
+  /* 首页「生成 PPT」主入口（仅老师可见） */
+  .chip-ppt{background:linear-gradient(160deg,#fdf1e4,#fbeef6);border-color:rgba(224,164,95,.4);color:#8a5a1e}
+  .chip-ppt svg{color:#b8823c}
+  .chip-ppt:hover{background:linear-gradient(160deg,#fbe7d0,#f8e6f0);color:#6f4614}
+  html[data-theme="dark"] .chip-ppt{background:linear-gradient(160deg,#3a2f24,#332a48);
+    border-color:rgba(224,164,95,.4);color:#e8c294}
+  html[data-theme="dark"] .chip-ppt svg{color:#e0a45f}
+  html[data-theme="dark"] .chip-ppt:hover{background:linear-gradient(160deg,#453626,#3a2f52);color:#f3d7b0}
+  /* PPT 下载卡片 */
+  .fx-dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 0;padding:12px 14px;
+    border-radius:12px;background:linear-gradient(160deg,#f3ecfd,#faeef5);border:1px solid rgba(123,99,184,.28)}
+  .fx-dl b{font-size:12.5px;color:#3a3444}
+  .fx-dl span{font-size:11px;color:#8d859a}
+  .fx-dl.bad{background:rgba(200,90,110,.08);border-color:rgba(200,90,110,.32)}
+  .fx-dl-btn{margin-left:auto;text-decoration:none;padding:8px 14px;border-radius:10px;color:#fff;
+    font-size:12.5px;font-weight:600;background:linear-gradient(160deg,#8b73c9,#6f58b0);
+    box-shadow:0 12px 22px -16px rgba(111,88,176,.95);transition:transform .16s ease}
+  .fx-dl-btn:hover{transform:translateY(-1px);color:#fff}
+  html[data-theme="dark"] .fx-dl{background:linear-gradient(160deg,#2c2540,#332a48);border-color:rgba(160,138,206,.32)}
+  html[data-theme="dark"] .fx-dl b{color:#ece8f4}
+  html[data-theme="dark"] .fx-dl span{color:#9a92ab}
+  html[data-theme="dark"] .fx-dl.bad{background:rgba(232,137,154,.12);border-color:rgba(232,137,154,.34)}
 
   /* ================= 左上角「+」弹出的任务面板 ================= */
   .task-panel{position:fixed;z-index:80;background:#fff;border:1px solid rgba(64,44,86,.1);border-radius:16px;
@@ -1764,21 +1786,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5"/></svg>
         生成教案
       </button>
-      <button type="button" class="chip">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.6"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
-        课程设计
-      </button>
-      <button type="button" class="chip">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><path d="M3.5 9h17M7.5 12.5h4v3.5h-4z"/></svg>
-        教学网页
-      </button>
-      <button type="button" class="chip">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18.5L9 11l4 3.5 7-8"/><path d="M15.5 6.5H20V11"/></svg>
-        学情分析
-      </button>
-      <button type="button" class="chip">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.4"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>
-        课件大纲
+      <button type="button" class="chip chip-ppt" id="chipPpt" data-ppt="1" hidden title="填主题，直接生成可下载的 PPTX 课件">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M12 16.5V20M8.5 20h7"/></svg>
+        生成 PPT
       </button>
       <button type="button" class="chip chip-mind" id="chipMind" data-mind="1" title="给个知识点，直接生成思维导图">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9.5" width="6" height="5" rx="1.5"/><rect x="15" y="3.5" width="6" height="5" rx="1.5"/><rect x="15" y="15.5" width="6" height="5" rx="1.5"/><path d="M9 12h2.2c.9 0 1.6-.7 1.6-1.6V7.1c0-.9.7-1.6 1.6-1.6h.6M9 12h2.2c.9 0 1.6.7 1.6 1.6v3.3c0 .9.7 1.6 1.6 1.6h.6"/></svg>
@@ -1847,6 +1857,14 @@
       chip.addEventListener('click', function () {
         if (window.__ecFeature && typeof window.__ecFeature.open === 'function') { window.__ecFeature.open('lesson'); return; }
         say('教案功能还没加载好，刷新页面再试');
+      });
+      return;
+    }
+    if (chip.hasAttribute('data-ppt')) {
+      /* 生成 PPT：直接打开 PPT 工作台 */
+      chip.addEventListener('click', function () {
+        if (window.__ecFeature && typeof window.__ecFeature.open === 'function') { window.__ecFeature.open('ppt'); return; }
+        say('PPT 功能还没加载好，刷新页面再试');
       });
       return;
     }
@@ -2606,9 +2624,11 @@
     window.__EC_USER = user || null;
     var avatar = document.querySelector('.avatar-dot');
     if (avatar) avatar.title = user ? user.name + '（' + user.role + '）· 点击退出登录' : '点击退出登录';
-    /* 「生成教案」只给老师看 */
+    /* 「生成教案」「生成 PPT」只给老师看 */
     var chipLesson = document.getElementById('chipLesson');
     if (chipLesson) chipLesson.hidden = !(user && user.role === '老师');
+    var chipPpt = document.getElementById('chipPpt');
+    if (chipPpt) chipPpt.hidden = !(user && user.role === '老师');
   }
   function enterApp(user, instant) {
     applyUser(user);
@@ -5077,8 +5097,7 @@
       }
     },
 
-    /* 配套练习：读课件正文 → 出题（先在课件库里选中某份课件） */
-    exercise: {
+    /* 配套练习：读课件正文 → 出题（先在课件库里选中某份课件） */    exercise: {
       role: '老师',
       title: '生成配套练习',
       sub: '按课件正文出题，带答案与解析',
@@ -5128,6 +5147,101 @@
             '3. 先输出「## 一、题目」，逐题编号；再输出「## 二、参考答案与解析」，与题目逐条对应并说明考点；\n' +
             '4. 选择题的 ABCD 四个选项各占一行；\n' +
             '5. 只输出 Markdown 正文，不要开场白，也不要用 ``` 包裹整篇。';
+        });
+      }
+    },
+
+    /* 生成 PPT：先出每页大纲，再让服务端打包成真正的 .pptx */
+    ppt: {
+      role: '老师',
+      title: '生成 PPT 课件',
+      sub: '按主题出大纲，并打包成可下载的 .pptx',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M12 16.5V20M8.5 20h7"/></svg>',
+      kind: 'md',
+      runLabel: '生成 PPT',
+      convKey: 'ppt',
+      placeholder: '填好主题和页数，点「生成 PPT」：先生成每页要点，然后自动打包成 .pptx，结果下方直接下载。',
+      form: function () {
+        return '<div class="fx-f"><label>课件主题</label><input name="topic" placeholder="例如：光合作用 / 一元二次方程 / 背影" /></div>' +
+          '<div class="fx-f"><label>学科</label><input name="subject" placeholder="可留空" /></div>' +
+          '<div class="fx-f"><label>' + gradeLabel() + '</label><select name="grade">' + gradeOptions() + '</select></div>' +
+          '<div class="fx-f"><label>正文页数</label><select name="pages">' +
+            opts(['4 页', '6 页', '8 页', '10 页', '12 页'], '8 页') + '</select></div>' +
+          '<div class="fx-f"><label>配色</label><select name="theme">' +
+            '<option value="default">紫色（默认）</option>' +
+            '<option value="green">绿色</option>' +
+            '<option value="blue">蓝色</option>' +
+            '<option value="warm">暖橙</option>' +
+          '</select></div>' +
+          '<button class="fx-go" data-fx="run">生成 PPT</button>' +
+          '<p class="fx-tip">生成的是真正的 .pptx，PowerPoint / WPS 都能打开继续改。</p>';
+      },
+      build: function (v) {
+        var subj = String(v.subject || '').trim();
+        var n = parseInt(String(v.pages || '8'), 10) || 8;
+        return '你是资深' + (subj ? subj : '') + '教师。请为' + v.grade + '学生设计一份 PPT 课件，主题《' + v.topic + '》，正文 ' + n + ' 页。\n\n' +
+          '输出格式（严格遵守，除了下面的结构不要写任何其它文字）：\n' +
+          '# ' + v.topic + '\n' +
+          '## 第1页标题\n- 要点\n- 要点\n## 第2页标题\n- 要点\n- 要点\n\n' +
+          '要求：\n' +
+          '1. 第一行用「# 」写课件总标题；\n' +
+          '2. 之后正好 ' + n + ' 组「## 标题」，每组下面 3~5 条「- 要点」；\n' +
+          '3. 每组标题不超过 16 字，每条要点不超过 22 字，是能直接念出来的短句；\n' +
+          '4. 内容要有教学逻辑：目标 → 重难点 → 新知讲解 → 例题/活动 → 小结；\n' +
+          '5. 不要用 ``` 包裹，不要加粗标记，不要加分页符或编号说明。';
+      },
+      postProcess: function (raw, box) {
+        var deckTitle = String(active.topic || '课件');
+        var slides = [];
+        var cur = null;
+        String(raw || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+          var t = line.trim();
+          if (!t) return;
+          var h1 = t.match(/^#\s+(.+)$/);
+          if (h1) { deckTitle = h1[1].replace(/[*`]/g, '').trim(); return; }
+          var h2 = t.match(/^##\s+(.+)$/);
+          if (h2) {
+            cur = {
+              title: h2[1].replace(/第\s*\d+\s*页\s*[：:、.]?\s*/, '').replace(/[*`]/g, '').trim(),
+              bullets: []
+            };
+            if (cur.title) slides.push(cur);
+            return;
+          }
+          var b = t.match(/^[-*•]\s+(.+)$/);
+          if (b && cur) cur.bullets.push(b[1].replace(/[*`]/g, '').trim());
+        });
+        var card = document.createElement('div');
+        card.className = 'fx-dl';
+        box.appendChild(card);
+        if (!slides.length) {
+          card.className = 'fx-dl bad';
+          card.innerHTML = '<b>没能解析出幻灯片结构</b><span>可以点右上角「重新生成」再试一次。</span>';
+          return;
+        }
+        card.innerHTML = '<b>正在打包 PPTX…</b><span>' + slides.length + ' 页</span>';
+        var themeEl = formEl.querySelector('[name="theme"]');
+        var gradeEl = formEl.querySelector('[name="grade"]');
+        var subjEl = formEl.querySelector('[name="subject"]');
+        var subtitle = [(gradeEl && gradeEl.value) || '', (subjEl && subjEl.value) || ''].filter(Boolean).join(' · ');
+        window.EC.post('/ppt', {
+          title: deckTitle,
+          subtitle: subtitle,
+          theme: themeEl ? themeEl.value : 'default',
+          author: ((curUser() || {}).name) || '',
+          slides: slides.map(function (s) { return { title: s.title, bullets: s.bullets.slice(0, 6) }; })
+        }).then(function (r) {
+          if (!r || !r.ok || !r.data || !r.data.url) {
+            card.className = 'fx-dl bad';
+            card.innerHTML = '<b>打包失败</b><span>' + esc((r && r.data && r.data.error) || '服务端没有返回文件') + '</span>';
+            return;
+          }
+          card.innerHTML = '<b>PPTX 已生成 · ' + r.data.pages + ' 页 · ' + Math.round((r.data.bytes || 0) / 1024) + ' KB</b>' +
+            '<a class="fx-dl-btn" href="' + esc(r.data.url) + '" download="' + esc(r.data.name || '课件.pptx') + '">下载 .pptx</a>';
+          say('PPT 已生成，点「下载 .pptx」保存');
+        }, function () {
+          card.className = 'fx-dl bad';
+          card.innerHTML = '<b>打包失败</b><span>网络异常，稍后重新生成</span>';
         });
       }
     }
@@ -5366,6 +5480,10 @@
     } else {
       mdEl.innerHTML = mdToHtml(raw);
       mdEl.scrollTop = 0;
+    }
+    /* 生成后处理：例如 PPT 要把大纲打包成 .pptx 并给出下载按钮 */
+    if (typeof active.feat.postProcess === 'function') {
+      try { active.feat.postProcess(raw, mdEl); } catch (e) { console.warn('[feature] postProcess 失败：' + e.message); }
     }
     if (typeof window.__refreshStats === 'function') { try { window.__refreshStats(); } catch (e) {} }
     if (typeof window.__ecDone === 'function') {
