@@ -1245,6 +1245,17 @@
   .pn-row .row-del{border:0;background:transparent;color:#bdb6c6;cursor:pointer;font-size:15px;
     line-height:1;padding:2px 4px;border-radius:7px;flex:0 0 auto}
   .pn-row .row-del:hover{background:rgba(200,90,110,.1);color:#c05a6b}
+  /* 课件库里的文件行 */
+  .pn-file{display:flex;align-items:center;gap:7px;padding:9px 10px;border-radius:12px;background:#fff;
+    border:1px solid rgba(64,44,86,.07);margin-bottom:6px}
+  .pn-file .pf-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .pn-file .pf-tx b{font-size:12px;color:#332e3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pn-file .pf-tx span{font-size:10px;color:#a099a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pn-file .pn-btn{padding:5px 9px;font-size:11px;white-space:nowrap;flex:0 0 auto}
+  .pn-file .row-del{flex:0 0 auto}
+  html[data-theme="dark"] .pn-file{background:#262133;border-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .pn-file .pf-tx b{color:#eae6f3}
+  html[data-theme="dark"] .pn-file .pf-tx span{color:#9a92ab}
   .kpi .kv small{color:#a89fb0}
   /* 输入框右侧的拍照按钮 */
   .cam{width:28px;height:28px;position:relative}
@@ -4351,24 +4362,20 @@
       }
     },
 
-    /* 课件库 */
+    /* 课件库：真实上传 + 配套练习 */
     files: {
-      ico: 'folder', title: '课件库', sub: '4 个文件 · 共 18.6 MB',
+      ico: 'folder', title: '课件库',
+      sub: function () { return '上传课件让 AI 读正文，再一键出配套练习'; },
       render: function () {
-        var files = [
-          ['《背影》精读课件.pptx', 'PPTX · 4.2 MB · 今天 08:20', 'slide'],
-          ['初二语文 · 期中测试卷.pdf', 'PDF · 1.8 MB · 昨天 16:40', 'sheet'],
-          ['第三单元教案.docx', 'DOCX · 0.6 MB · 昨天 09:05', 'doc'],
-          ['班级学情分析.xlsx', 'XLSX · 12 MB · 11-28', 'chart']
-        ];
-        return '<p class="pn-label">最近文件</p>' + files.map(function (f) {
-          return '<div class="pn-row" data-act="file" data-name="' + f[0] + '">' + ic(f[2]) +
-            '<span class="r-tx"><b>' + f[0] + '</b><span>' + f[1] + '</span></span>' +
-            '<span class="tag">打开</span></div>';
-        }).join('') +
-          '<div class="pn-actions"><button class="pn-btn" data-act="upload">上传课件 / 试卷</button>' +
-          '<button class="pn-btn" data-act="fill">生成配套练习</button></div>';
-      }
+        return '<div class="pn-actions">' +
+            '<button class="pn-btn primary" data-act="file-pick">上传课件（txt / md / docx）</button>' +
+          '</div>' +
+          '<input type="file" id="fileInput" hidden multiple ' +
+            'accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.docx,.pdf,.ppt,.pptx,.xls,.xlsx" />' +
+          '<div id="fileListBox"><p class="pn-note">读取中…</p></div>' +
+          '<p class="pn-note">txt / md / docx 能直接抽出正文，AI 才能据此出题；PDF、PPT、Excel 只保存文件，读不出正文。单个文件上限 12 MB。</p>';
+      },
+      after: function () { bindFileInput(); loadFiles(); }
     },
 
     /* 设置 */
@@ -4561,6 +4568,93 @@
     });
   }
 
+  /* ---------- 课件库：上传 / 列表 / 删除 / 出练习 ---------- */
+  function bindFileInput() {
+    var inp = document.getElementById('fileInput');
+    if (!inp || inp.__bound) return;
+    inp.__bound = true;
+    inp.addEventListener('change', function () {
+      var picked = [].slice.call(inp.files || []);
+      inp.value = '';
+      if (picked.length) uploadFiles(picked);
+    });
+  }
+
+  function uploadOne(file) {
+    return new Promise(function (resolve) {
+      if (file.size > 12 * 1024 * 1024) { resolve({ ok: false, name: file.name, error: '超过 12 MB' }); return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var s = String(reader.result || '');
+        var b64 = s.slice(s.indexOf(',') + 1);
+        window.EC.post('/files', { name: file.name, mime: file.type || '', dataBase64: b64 })
+          .then(function (r) {
+            var f = (r && r.data && r.data.file) || {};
+            resolve(r && r.ok
+              ? { ok: true, name: file.name, chars: Number(f.chars) || 0 }
+              : { ok: false, name: file.name, error: (r && r.data && r.data.error) || '上传失败' });
+          }, function () { resolve({ ok: false, name: file.name, error: '网络错误' }); });
+      };
+      reader.onerror = function () { resolve({ ok: false, name: file.name, error: '读不到这个文件' }); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function uploadFiles(picked) {
+    var list = picked.slice(0, 5);
+    var results = [];
+    (function next(i) {
+      if (i >= list.length) { afterUpload(results); return; }
+      var box = document.getElementById('fileListBox');
+      if (box) box.innerHTML = '<p class="pn-note">正在上传 ' + (i + 1) + ' / ' + list.length + '：' + esc2(list[i].name) + ' …</p>';
+      uploadOne(list[i]).then(function (r) { results.push(r); next(i + 1); });
+    })(0);
+  }
+
+  function afterUpload(results) {
+    var okN = results.filter(function (r) { return r.ok; }).length;
+    var noText = results.filter(function (r) { return r.ok && !r.chars; });
+    var bad = results.filter(function (r) { return !r.ok; });
+    loadFiles();
+    if (okN) {
+      addNotice('课件上传成功', okN + ' 个文件' + (noText.length ? '（' + noText.length + ' 个读不出正文）' : ''));
+      say('已上传 ' + okN + ' 个课件' + (noText.length ? '，其中 ' + noText.length + ' 个读不出正文' : ''));
+    }
+    if (bad.length) say('上传失败：' + bad[0].name + ' · ' + bad[0].error);
+  }
+
+  function fmtSize(n) {
+    var b = Number(n) || 0;
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
+  function loadFiles() {
+    var box = document.getElementById('fileListBox');
+    if (!box) return;
+    if (!window.EC || window.EC.offline) { box.innerHTML = '<p class="pn-note">离线模式不能上传课件</p>'; return; }
+    window.EC.get('/files').then(function (r) {
+      if (!box.isConnected) return;
+      var items = (r && r.ok && r.data.items) || [];
+      if (!items.length) {
+        box.innerHTML = emptyBox('folder', '课件库是空的', '点上面的「上传课件」传一份 txt / md / docx，AI 就能读正文并出配套练习。');
+        return;
+      }
+      box.innerHTML = '<p class="pn-label">我的课件 · ' + items.length + ' 份</p>' + items.map(function (f) {
+        var canRead = Number(f.chars) > 0;
+        return '<div class="pn-file">' +
+            '<div class="pf-tx">' +
+              '<b title="' + esc2(f.name) + '">' + esc2(f.name) + '</b>' +
+              '<span>' + fmtSize(f.size) + ' · ' + (canRead ? '正文 ' + f.chars + ' 字' : '读不出正文（PDF/PPT/Excel）') + '</span>' +
+            '</div>' +
+            '<button class="pn-btn' + (canRead ? ' primary' : '') + '" data-act="file-exercise" data-id="' + esc2(f.id) + '" data-name="' + esc2(f.name) + '"' +
+              (canRead ? '' : ' disabled title="这份课件抽不出正文，换 txt/md/docx"') + '>配套练习</button>' +
+            '<button class="row-del" data-act="file-del" data-id="' + esc2(f.id) + '" title="删除这份课件">✕</button>' +
+          '</div>';
+      }).join('');
+    }, function () { if (box.isConnected) box.innerHTML = '<p class="pn-note">读取课件列表失败，稍后再试</p>'; });
+  }
+
   /* ---------- 面板内动作（事件委托） ---------- */
   body.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
@@ -4627,8 +4721,7 @@
       openPanel('notices');
       say('通知已清空'); return;
     }
-    if (act === 'notice') {
-      var nts = Number(el.getAttribute('data-ts'));
+    if (act === 'notice') {      var nts = Number(el.getAttribute('data-ts'));
       var nl2 = noticesList();
       nl2.forEach(function (n) { if (Number(n.ts) === nts) n.read = true; });
       lsSet('notice', nl2);
@@ -4648,8 +4741,41 @@
       openPanel('schedule');
       say('日程已清空'); return;
     }
-    if (act === 'file') { say('（示例）预览文件：' + el.getAttribute('data-name')); return; }
-    if (act === 'upload') { say('（示例）这里可以上传课件、试卷或图片'); return; }
+    if (act === 'file-pick') {
+      var fi = document.getElementById('fileInput');
+      if (fi) fi.click();
+      return;
+    }
+    if (act === 'file-exercise') {
+      var fid = el.getAttribute('data-id');
+      var fname = el.getAttribute('data-name');
+      closePanel();
+      if (window.__ecFeature && typeof window.__ecFeature.open === 'function') {
+        window.__ecFeature.open('exercise', { fileId: fid, fileName: fname });
+      }
+      return;
+    }
+    if (act === 'file-del') {
+      var row = el.closest('.pn-file');
+      if (!row) return;
+      var delId = el.getAttribute('data-id');
+      var tx = row.querySelector('.pf-tx span');
+      if (tx) tx.textContent = '删除这份课件？';
+      el.outerHTML = '<button class="pn-btn danger" data-act="file-del-yes" data-id="' + esc2(delId) + '">删除</button>' +
+        '<button class="pn-btn" data-act="file-del-no">取消</button>';
+      return;
+    }
+    if (act === 'file-del-no') { loadFiles(); return; }
+    if (act === 'file-del-yes') {
+      var did = el.getAttribute('data-id');
+      if (!window.EC || typeof window.EC.del !== 'function') { say('当前版本不支持删除'); return; }
+      window.EC.del('/files?id=' + encodeURIComponent(did)).then(function (r) {
+        if (!r || !r.ok) { say('删除失败：' + ((r && r.data && r.data.error) || '未知错误')); loadFiles(); return; }
+        say('已删除这份课件');
+        loadFiles();
+      }, function () { say('删除失败，网络异常'); loadFiles(); });
+      return;
+    }
     if (act === 'set-api') {
       var cur = (window.EC && window.EC.base) || '';
       var next = window.prompt('后端接口地址（留空＝用同源/本机服务）\n例如：https://educlaw.up.railway.app', cur);
@@ -4957,6 +5083,61 @@
           '4. 每个节点不超过 14 个字；\n' +
           '5. 不要输出解释、不要用代码块、不要加粗标记。';
       }
+    },
+
+    /* 配套练习：读课件正文 → 出题（先在课件库里选中某份课件） */
+    exercise: {
+      role: '老师',
+      title: '生成配套练习',
+      sub: '按课件正文出题，带答案与解析',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="3.5" width="16" height="17" rx="2.2"/><path d="M8 8.5h4M8 12h8M8 15.5h5"/><path d="M15.6 8.1l1.4 1.4 2.4-2.4"/></svg>',
+      kind: 'md',
+      runLabel: '生成练习',
+      requireTopic: false,
+      convKey: 'exercise',
+      placeholder: '选好课件、题型和题量，点「生成练习」：会先读课件正文，再按正文出题，答案与解析放在最后。',
+      form: function () {
+        return '<div class="fx-f"><label>课件</label>' +
+            '<input name="fileName" readonly placeholder="在「课件库」里点某份课件的「配套练习」" />' +
+            '<input type="hidden" name="fileId" />' +
+          '</div>' +
+          '<div class="fx-f"><label>题型</label><select name="types">' +
+            opts(['综合（选择 + 填空 + 简答）', '只要选择题', '只要填空题', '只要简答题', '选择 + 填空'], '综合（选择 + 填空 + 简答）') +
+          '</select></div>' +
+          '<div class="fx-f"><label>题量</label><select name="count">' + opts(['5 题', '8 题', '10 题', '15 题'], '8 题') + '</select></div>' +
+          '<div class="fx-f"><label>难度</label><select name="level">' +
+            opts(['基础', '中等', '较难', '基础 → 较难分层'], '中等') +
+          '</select></div>' +
+          '<button class="fx-go" data-fx="run">生成练习</button>' +
+          '<p class="fx-tip">只按课件正文出题，不会扩展到正文之外的知识点。</p>';
+      },
+      applyPreset: function (preset) {
+        var idEl = formEl.querySelector('[name="fileId"]');
+        var nameEl = formEl.querySelector('[name="fileName"]');
+        if (idEl) idEl.value = String(preset.fileId || '');
+        if (nameEl) nameEl.value = String(preset.fileName || '');
+      },
+      prepare: function (v) {
+        if (!v.fileId) return Promise.reject(new Error('还没选课件：请到「课件库」里点某份课件的「配套练习」'));
+        return window.EC.get('/files?id=' + encodeURIComponent(v.fileId)).then(function (r) {
+          if (!r || !r.ok || !r.data || !r.data.file) throw new Error((r && r.data && r.data.error) || '读取课件失败');
+          var f = r.data.file;
+          var text = String(f.text || '');
+          if (!text.trim()) throw new Error('《' + f.name + '》读不出正文，请换成 txt / md / docx 再上传');
+          var n = parseInt(String(v.count || '8'), 10) || 8;
+          var subj = String((curUser() || {}).subject || '').trim();
+          return '你是资深' + (subj || '') + '教师，请根据下面这份课件的正文，出一套配套练习。\n\n' +
+            '【重要】这份课件的正文已经完整附在本条消息里了（见下方「课件正文」）。' +
+            '请直接用它出题：不要再调用任何工具、不要再向用户索要课件、也不要回答"没找到文件"之类的话。\n\n' +
+            '【课件名称】' + f.name + '\n【课件正文】\n' + text.slice(0, 6000) + '\n\n' +
+            '【出题要求（严格遵守）】\n' +
+            '1. 题型：' + v.types + '；题量：' + n + ' 题；难度：' + v.level + '；\n' +
+            '2. 题目只能考上面正文里出现过的内容，不要扩展到正文之外的知识点；\n' +
+            '3. 先输出「## 一、题目」，逐题编号；再输出「## 二、参考答案与解析」，与题目逐条对应并说明考点；\n' +
+            '4. 选择题的 ABCD 四个选项各占一行；\n' +
+            '5. 只输出 Markdown 正文，不要开场白，也不要用 ``` 包裹整篇。';
+        });
+      }
     }
   };
 
@@ -5010,7 +5191,7 @@
     }
   }
 
-  function openFx(key) {
+  function openFx(key, preset) {
     var f = FEATURES[key];
     if (!f) { say('这个功能还没开通'); return; }
     ensureDom();
@@ -5021,12 +5202,15 @@
     $('[data-fx="title"]', wrap).textContent = f.title;
     $('[data-fx="sub"]', wrap).textContent = f.sub + ((u && u.name) ? ' · ' + u.name + '（' + (u.role || '') + '）' : ' · 未登录');
     formEl.innerHTML = f.form();
+    if (preset && typeof f.applyPreset === 'function') {
+      try { f.applyPreset(preset); } catch (e) {}
+    }
     mdEl.innerHTML = '<p class="fx-empty">' + f.placeholder + '</p>';
     setState('');
     setButtons(false, false);
     wrap.classList.add('on');
     document.body.style.overflow = 'hidden';
-    var first = formEl.querySelector('input');
+    var first = formEl.querySelector('input:not([readonly]):not([type="hidden"])');
     if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 240);
   }
 
@@ -5058,16 +5242,16 @@
     if (!active) return;
     var f = active.feat;
     var v = fields();
-    if (!v.topic) {
+    if (f.requireTopic !== false && !v.topic) {
       var inp = formEl.querySelector('[name="topic"]');
       mdEl.innerHTML = '<p class="fx-empty fx-err">先填一下「' + f.topicLabel + '」再生成。</p>';
       if (inp) inp.focus();
       return;
     }
     if (active.ctrl) { try { active.ctrl.abort(); } catch (e) {} }
-    active.raw = ''; active.tree = null; active.topic = v.topic; active.done = false;
+    active.raw = ''; active.tree = null; active.done = false;
+    active.topic = v.topic || v.fileName || '';
     setButtons(false, true);
-    setState('生成中…');
 
     if (offline()) {
       setButtons(false, false);
@@ -5077,18 +5261,29 @@
       return;
     }
 
-    mdEl.innerHTML = '<p class="fx-empty">正在生成，通常需要 5~20 秒…</p>';
+    /* prepare() 可以异步（例如配套练习要先把课件正文取回来），build() 仍是同步 */
+    setState(f.prepare ? '准备素材…' : '生成中…');
+    var promptReady;
+    try {
+      promptReady = f.prepare ? Promise.resolve(f.prepare(v)) : Promise.resolve(f.build(v));
+    } catch (e) {
+      promptReady = Promise.reject(e);
+    }
 
-    var ctrl = new AbortController();
-    active.ctrl = ctrl;
-    var payload = JSON.stringify({
-      conversationId: convId(f.kind === 'tree' ? 'mindmap' : 'lesson'),
-      messages: [{ role: 'user', content: f.build(v) }],
-      mode: '通用',
-      role: f.role
-    });
+    promptReady.then(function (promptText) {
+      if (!active || active.done) return;
+      setState('生成中…');
+      mdEl.innerHTML = '<p class="fx-empty">正在生成，通常需要 5~20 秒…</p>';
+      var ctrl = new AbortController();
+      active.ctrl = ctrl;
+      var payload = JSON.stringify({
+        conversationId: convId(f.convKey || (f.kind === 'tree' ? 'mindmap' : 'lesson')),
+        messages: [{ role: 'user', content: promptText }],
+        mode: '通用',
+        role: f.role
+      });
 
-    fetch(apiBase() + '/api/chat', { method: 'POST', headers: apiHeaders(), body: payload, signal: ctrl.signal })
+      fetch(apiBase() + '/api/chat', { method: 'POST', headers: apiHeaders(), body: payload, signal: ctrl.signal })
       .then(function (res) {
         if (!res.ok) {
           return res.json().catch(function () { return {}; }).then(function (d) {
@@ -5145,6 +5340,13 @@
         mdEl.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '生成失败') + '</p>' +
           '<p class="fx-empty">常见原因：后端没启动、公网隧道断了、或模型限流（免费额度）。稍等几秒点「重新生成」再试。</p>';
       });
+    }).catch(function (e) {
+      /* 走到这里说明是 prepare() 失败（例如课件读不出正文） */
+      if (!active) return;
+      setButtons(false, false);
+      setState('没能开始');
+      mdEl.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '准备素材失败') + '</p>';
+    });
   }
 
   function finish() {
@@ -5175,7 +5377,9 @@
     }
     if (typeof window.__refreshStats === 'function') { try { window.__refreshStats(); } catch (e) {} }
     if (typeof window.__ecDone === 'function') {
-      try { window.__ecDone(active.feat.kind === 'tree' ? '思维导图' : '教案', active.topic || raw.slice(0, 16)); } catch (e) {}
+      var doneKind = active.feat.kind === 'tree' ? '思维导图'
+        : (active.feat.convKey === 'exercise' ? '配套练习' : '教案');
+      try { window.__ecDone(doneKind, active.topic || raw.slice(0, 16)); } catch (e) {}
     }
     if (typeof window.__ecNotice === 'function') {
       try {
