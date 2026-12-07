@@ -142,7 +142,64 @@ const toolSearchMessages = {
 
 /* ============================ 注册表 ============================ */
 
-const TOOLS = [toolGetTime, toolCalc, toolQueryDb, toolSearchMessages];
+/** 5) 列出我上传的课件 */
+const toolListCourseware = {
+  name: 'list_courseware',
+  description: '列出当前用户上传到「课件库」的文件（id、文件名、正文字数、上传时间）。用户说"我的课件""我上传的文件""课件库里有什么"时先调用它。',
+  parameters: { type: 'object', properties: {}, required: [] },
+  run(args, ctx) {
+    if (!ctx || !ctx.db) throw new Error('缺少数据库上下文');
+    const rows = ctx.db.prepare(
+      'SELECT id, orig_name AS name, chars, size, created_at FROM files WHERE user_phone = ? ORDER BY created_at DESC LIMIT 20'
+    ).all(ctx.userPhone || '');
+    return { count: rows.length, files: rows };
+  }
+};
+
+/** 6) 读取某个课件的正文（供出配套练习、总结要点等） */
+const toolReadCourseware = {
+  name: 'read_courseware',
+  description: '读取「课件库」里某个文件的正文文字。用户让你"根据我的课件出题/做练习/总结"时必须先调用本工具拿到正文，不要凭空编。不传 fileId 时读最近上传的那份。',
+  parameters: {
+    type: 'object',
+    properties: {
+      fileId: { type: 'string', description: '课件 id（先用 list_courseware 查）；留空表示最近上传的一份' },
+      offset: { type: 'number', description: '从第几个字开始读，默认 0' },
+      maxChars: { type: 'number', description: '本次最多读多少字，默认 2500，上限 3500' }
+    },
+    required: []
+  },
+  run(args, ctx) {
+    if (!ctx || !ctx.db) throw new Error('缺少数据库上下文');
+    const phone = ctx.userPhone || '';
+    let row;
+    if (args && args.fileId) {
+      row = ctx.db.prepare('SELECT id, orig_name, text, chars FROM files WHERE id = ? AND user_phone = ?').get(String(args.fileId), phone);
+      if (!row) throw new Error('没有找到这份课件：' + args.fileId);
+    } else {
+      row = ctx.db.prepare('SELECT id, orig_name, text, chars FROM files WHERE user_phone = ? ORDER BY created_at DESC LIMIT 1').get(phone);
+      if (!row) throw new Error('课件库里还没有文件，请先上传课件');
+    }
+    const text = String(row.text || '');
+    if (!text.trim()) {
+      throw new Error(`《${row.orig_name}》读不出正文（可能是 PDF / PPT / 图片）。请换 txt / md / docx 格式重新上传`);
+    }
+    const offset = Math.max(0, Number((args && args.offset) || 0));
+    const maxChars = Math.min(Math.max(Number((args && args.maxChars) || 2500), 200), 3500);
+    const slice = text.slice(offset, offset + maxChars);
+    return {
+      id: row.id,
+      name: row.orig_name,
+      totalChars: row.chars || text.length,
+      offset,
+      returned: slice.length,
+      hasMore: offset + slice.length < text.length,
+      text: slice
+    };
+  }
+};
+
+const TOOLS = [toolGetTime, toolCalc, toolQueryDb, toolSearchMessages, toolListCourseware, toolReadCourseware];
 
 /** 给模型看的工具定义（OpenAI / 智谱通用格式） */
 const defs = TOOLS.map((t) => ({

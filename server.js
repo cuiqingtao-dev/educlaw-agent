@@ -11,6 +11,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 /* ---------- 先加载 .env（必须在 require llm/sms 之前，它们启动时就读环境变量）----------
    规则：已存在的真实环境变量优先；支持 KEY=VALUE、# 注释、值可选引号 */
@@ -161,6 +162,19 @@ db.exec(`
     result     TEXT,
     created_at TEXT NOT NULL
   );
+
+  /* 课件库：上传的文件 + 抽取出来的正文（供 Agent 读取） */
+  CREATE TABLE IF NOT EXISTS files (
+    id         TEXT PRIMARY KEY,
+    user_phone TEXT,
+    orig_name  TEXT NOT NULL,
+    mime       TEXT,
+    size       INTEGER,
+    text       TEXT,
+    chars      INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_files_user ON files (user_phone);
 `);
 
 /* ============================== 工具 ============================== */
@@ -889,8 +903,142 @@ function serveStatic(req, res) {
   });
 }
 
-/* ============================== 路由 ============================== */
-const ROUTES = {
+/* ============================== 课件库：上传 + 抽正文 ============================== */
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+try { fs.mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) {}
+const MAX_UPLOAD = Math.max(1, Number(process.env.EC_MAX_UPLOAD_MB || 12)) * 1024 * 1024;
+const TEXT_EXT = ['.txt', '.md', '.markdown', '.csv', '.json', '.html', '.htm', '.xml', '.js', '.ts', '.py', '.css', '.log', '.srt'];
+
+/* 读较大的请求体（上传接口用，普通接口仍走 64KB 的 readJSON） */
+function readRawBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > maxBytes) { reject(new Error('body too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+/* 极简 ZIP 读取：没有第三方依赖，只用来从 docx 里取出 word/document.xml */
+function zipEntry(buf, wantName) {
+  let i = 0;
+  while (i + 30 < buf.length) {
+    if (buf.readUInt32LE(i) !== 0x04034b50) { i++; continue; }
+    const method = buf.readUInt16LE(i + 8);
+    let compSize = buf.readUInt32LE(i + 18);
+    const nameLen = buf.readUInt16LE(i + 26);
+    const extraLen = buf.readUInt16LE(i + 28);
+    const name = buf.slice(i + 30, i + 30 + nameLen).toString('utf8');
+    const dataStart = i + 30 + nameLen + extraLen;
+    if (compSize === 0) {                       /* 用了数据描述符：找下一个本地文件头 */
+      const next = buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]), dataStart);
+      compSize = (next > dataStart ? next : buf.length) - dataStart;
+    }
+    if (name === wantName) {
+      const data = buf.slice(dataStart, dataStart + compSize);
+      if (method === 0) return data;
+      try { return zlib.inflateRawSync(data); } catch (e) { return null; }
+    }
+    i = dataStart + compSize;
+  }
+  return null;
+}
+function docxToText(buf) {
+  const xml = zipEntry(buf, 'word/document.xml');
+  if (!xml) return '';
+  return xml.toString('utf8')
+    .replace(/<w:p[ >]/g, '\n<w:p ')
+    .replace(/<w:tab\/>/g, '\t')
+    .replace(/<w:br\/>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+/* 返回抽出的正文；抽不出（pdf/ppt/xls/图片等）返回空串 */
+function extractText(name, buf) {
+  const ext = path.extname(String(name || '')).toLowerCase();
+  try {
+    if (TEXT_EXT.indexOf(ext) >= 0) {
+      let txt = buf.toString('utf8');
+      if (ext === '.html' || ext === '.htm' || ext === '.xml') {
+        txt = txt.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+      }
+      return txt.replace(/\r\n/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
+    }
+    if (ext === '.docx') return docxToText(buf);
+    return '';
+  } catch (e) {
+    console.error('[课件] 抽正文失败：' + e.message);
+    return '';
+  }
+}
+
+async function apiUploadFile(req, res) {
+  const body = JSON.parse((await readRawBody(req, Math.ceil(MAX_UPLOAD * 1.4) + 8192)).toString('utf8'));
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录再上传课件');
+  const name = String(body.name || '').trim().slice(0, 160) || '未命名文件';
+  const b64 = String(body.dataBase64 || '');
+  if (!b64) return fail(res, 400, 'EMPTY_FILE', '没有收到文件内容');
+  const buf = Buffer.from(b64, 'base64');
+  if (!buf.length) return fail(res, 400, 'EMPTY_FILE', '文件是空的');
+  if (buf.length > MAX_UPLOAD) return fail(res, 413, 'TOO_LARGE', `文件太大（上限 ${Math.round(MAX_UPLOAD / 1048576)} MB）`);
+
+  const id = 'f_' + crypto.randomBytes(8).toString('hex');
+  const text = extractText(name, buf);
+  try { fs.writeFileSync(path.join(UPLOAD_DIR, id + path.extname(name).toLowerCase()), buf); } catch (e) {}
+  db.prepare('INSERT INTO files (id,user_phone,orig_name,mime,size,text,chars,created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(id, phone, name, String(body.mime || ''), buf.length, text || null, text ? text.length : 0, nowISO());
+  console.log(`[课件] ${maskPhone(phone)} 上传 ${name}（${buf.length} 字节，抽出 ${text ? text.length : 0} 字）`);
+  return sendJSON(res, 200, {
+    ok: true,
+    file: { id, name, size: buf.length, chars: text ? text.length : 0, hasText: !!text }
+  });
+}
+
+async function apiFiles(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return sendJSON(res, 200, { ok: true, items: [] });
+  const url = new URL(req.url, 'http://localhost');
+  const id = url.searchParams.get('id');
+  if (id) {
+    const row = db.prepare('SELECT id,orig_name,mime,size,text,chars,created_at FROM files WHERE id = ? AND user_phone = ?').get(id, phone);
+    if (!row) return fail(res, 404, 'NOT_FOUND', '文件不存在');
+    return sendJSON(res, 200, {
+      ok: true,
+      file: { id: row.id, name: row.orig_name, mime: row.mime, size: row.size, chars: row.chars, text: row.text || '', created_at: row.created_at }
+    });
+  }
+  const items = db.prepare('SELECT id, orig_name AS name, mime, size, chars, created_at FROM files WHERE user_phone = ? ORDER BY created_at DESC LIMIT 50').all(phone);
+  return sendJSON(res, 200, { ok: true, items });
+}
+
+async function apiDeleteFile(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '登录状态已失效');
+  const url = new URL(req.url, 'http://localhost');
+  const id = url.searchParams.get('id');
+  if (!id) return fail(res, 400, 'BAD_ID', '缺少文件 id');
+  const row = db.prepare('SELECT id, orig_name FROM files WHERE id = ? AND user_phone = ?').get(id, phone);
+  if (!row) return fail(res, 404, 'NOT_FOUND', '文件不存在');
+  db.prepare('DELETE FROM files WHERE id = ?').run(id);
+  try {
+    const dir = UPLOAD_DIR;
+    fs.readdirSync(dir).filter((f) => f.indexOf(id) === 0).forEach((f) => { try { fs.unlinkSync(path.join(dir, f)); } catch (e) {} });
+  } catch (e) {}
+  console.log(`[课件] 删除 ${row.orig_name}`);
+  return sendJSON(res, 200, { ok: true, id });
+}
+
+/* ============================== 路由 ============================== */const ROUTES = {
   'POST /api/sms/send': apiSmsSend,
   'POST /api/register': apiRegister,
   'POST /api/login/password': apiLoginPassword,
@@ -905,7 +1053,10 @@ const ROUTES = {
   'POST /api/chat': apiChat,
   'GET /api/conversations': apiConversations,
   'DELETE /api/conversations': apiDeleteConversation,
-  'POST /api/conversation/append': apiAppendMessages
+  'POST /api/conversation/append': apiAppendMessages,
+  'POST /api/files': apiUploadFile,
+  'GET /api/files': apiFiles,
+  'DELETE /api/files': apiDeleteFile
 };
 
 /* ---------- 跨域：前端与后端不同域时用，EC_CORS_ORIGIN 控制 ---------- */
