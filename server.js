@@ -176,6 +176,58 @@ db.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_files_user ON files (user_phone);
+
+  /* 课程资料切块：上传时按 400~600 字自动切分入库，供检索与知识图谱抽取 */
+  CREATE TABLE IF NOT EXISTS chunks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_id    TEXT NOT NULL,
+    user_phone TEXT,
+    idx        INTEGER,
+    text       TEXT NOT NULL,
+    chars      INTEGER,
+    kg_done    INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_chunks_file ON chunks (file_id);
+  CREATE INDEX IF NOT EXISTS idx_chunks_kg ON chunks (kg_done);
+
+  /* 知识图谱：知识点节点 + 关系（包含 / 前置 / 相关） */
+  CREATE TABLE IF NOT EXISTS kg_nodes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_phone TEXT,
+    file_id    TEXT,
+    name       TEXT NOT NULL,
+    kind       TEXT DEFAULT '概念',
+    weight     INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_kg_node ON kg_nodes (user_phone, name);
+  CREATE TABLE IF NOT EXISTS kg_edges (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_phone TEXT,
+    file_id    TEXT,
+    a          TEXT NOT NULL,
+    rel        TEXT NOT NULL,
+    b          TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_kg_edge ON kg_edges (user_phone, a, rel, b);
+
+  /* 班级：老师建班生成邀请码，学生凭码加入（学情看板按班级统计） */
+  CREATE TABLE IF NOT EXISTS classes (
+    id            TEXT PRIMARY KEY,
+    teacher_phone TEXT,
+    name          TEXT,
+    code          TEXT,
+    created_at    TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_code ON classes (code);
+  CREATE TABLE IF NOT EXISTS class_members (
+    class_id      TEXT NOT NULL,
+    student_phone TEXT NOT NULL,
+    joined_at     TEXT NOT NULL,
+    PRIMARY KEY (class_id, student_phone)
+  );
 `);
 
 /* ============================== 工具 ============================== */
@@ -980,6 +1032,28 @@ function extractText(name, buf) {
   }
 }
 
+/* 把正文切成 400~600 字的块（按段落聚合，超长段落硬切） */
+function chunkText(text, maxLen) {
+  const limit = maxLen || 550;
+  const plain = String(text || '').replace(/\r/g, '').trim();
+  if (!plain) return [];
+  const paras = plain.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const out = [];
+  let buf = '';
+  const push = () => { if (buf.trim()) { out.push(buf.trim()); buf = ''; } };
+  for (const p of paras) {
+    if (p.length > limit) {
+      push();
+      for (let i = 0; i < p.length; i += limit) out.push(p.slice(i, i + limit));
+      continue;
+    }
+    if ((buf + '\n\n' + p).length > limit) push();
+    buf = buf ? (buf + '\n\n' + p) : p;
+  }
+  push();
+  return out;
+}
+
 async function apiUploadFile(req, res) {
   const body = JSON.parse((await readRawBody(req, Math.ceil(MAX_UPLOAD * 1.4) + 8192)).toString('utf8'));
   const phone = currentPhone(req);
@@ -996,10 +1070,19 @@ async function apiUploadFile(req, res) {
   try { fs.writeFileSync(path.join(UPLOAD_DIR, id + path.extname(name).toLowerCase()), buf); } catch (e) {}
   db.prepare('INSERT INTO files (id,user_phone,orig_name,mime,size,text,chars,created_at) VALUES (?,?,?,?,?,?,?,?)')
     .run(id, phone, name, String(body.mime || ''), buf.length, text || null, text ? text.length : 0, nowISO());
-  console.log(`[课件] ${maskPhone(phone)} 上传 ${name}（${buf.length} 字节，抽出 ${text ? text.length : 0} 字）`);
+
+  /* 自动切分入库：这是「课程资料管理」的底座，后面检索与知识图谱都靠它 */
+  let chunks = 0;
+  if (text && text.trim()) {
+    const parts = chunkText(text);
+    const ins = db.prepare('INSERT INTO chunks (file_id,user_phone,idx,text,chars,kg_done,created_at) VALUES (?,?,?,?,?,0,?)');
+    const ts = nowISO();
+    parts.forEach((t, i) => { ins.run(id, phone, i + 1, t, t.length, ts); chunks++; });
+  }
+  console.log(`[课件] ${maskPhone(phone)} 上传 ${name}（${buf.length} 字节，抽出 ${text ? text.length : 0} 字，切成 ${chunks} 块）`);
   return sendJSON(res, 200, {
     ok: true,
-    file: { id, name, size: buf.length, chars: text ? text.length : 0, hasText: !!text }
+    file: { id, name, size: buf.length, chars: text ? text.length : 0, hasText: !!text, chunks }
   });
 }
 
@@ -1016,7 +1099,13 @@ async function apiFiles(req, res) {
       file: { id: row.id, name: row.orig_name, mime: row.mime, size: row.size, chars: row.chars, text: row.text || '', created_at: row.created_at }
     });
   }
-  const items = db.prepare('SELECT id, orig_name AS name, mime, size, chars, created_at FROM files WHERE user_phone = ? ORDER BY created_at DESC LIMIT 50').all(phone);
+  const items = db.prepare(
+    `SELECT f.id, f.orig_name AS name, f.mime, f.size, f.chars, f.created_at,
+            (SELECT COUNT(*) FROM chunks c WHERE c.file_id = f.id) AS chunks,
+            (SELECT COUNT(*) FROM chunks c WHERE c.file_id = f.id AND c.kg_done = 0) AS chunks_todo,
+            (SELECT COUNT(*) FROM kg_nodes n WHERE n.file_id = f.id AND n.user_phone = f.user_phone) AS kg_nodes
+       FROM files f WHERE f.user_phone = ? ORDER BY f.created_at DESC LIMIT 50`
+  ).all(phone);
   return sendJSON(res, 200, { ok: true, items });
 }
 
@@ -1029,12 +1118,156 @@ async function apiDeleteFile(req, res) {
   const row = db.prepare('SELECT id, orig_name FROM files WHERE id = ? AND user_phone = ?').get(id, phone);
   if (!row) return fail(res, 404, 'NOT_FOUND', '文件不存在');
   db.prepare('DELETE FROM files WHERE id = ?').run(id);
+  try { db.prepare('DELETE FROM chunks WHERE file_id = ?').run(id); } catch (e) {}
+  try { db.prepare('DELETE FROM kg_nodes WHERE file_id = ? AND user_phone = ?').run(id, phone); } catch (e) {}
+  try { db.prepare('DELETE FROM kg_edges WHERE file_id = ? AND user_phone = ?').run(id, phone); } catch (e) {}
   try {
     const dir = UPLOAD_DIR;
     fs.readdirSync(dir).filter((f) => f.indexOf(id) === 0).forEach((f) => { try { fs.unlinkSync(path.join(dir, f)); } catch (e) {} });
   } catch (e) {}
-  console.log(`[课件] 删除 ${row.orig_name}`);
+  console.log(`[课件] 删除 ${row.orig_name}（含切块与图谱节点）`);
   return sendJSON(res, 200, { ok: true, id });
+}
+
+/* ============================== 知识图谱（从切块里抽知识点） ============================== */
+const KG_BATCH = Math.max(1, Number(process.env.EC_KG_BATCH || 5));   /* 一次最多处理几块，控制模型调用量 */
+
+async function apiKgSummary(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return sendJSON(res, 200, { ok: true, nodes: 0, edges: 0, top: [], pending: 0 });
+  const nodes = db.prepare('SELECT COUNT(*) c FROM kg_nodes WHERE user_phone = ?').get(phone).c;
+  const edges = db.prepare('SELECT COUNT(*) c FROM kg_edges WHERE user_phone = ?').get(phone).c;
+  const pending = db.prepare('SELECT COUNT(*) c FROM chunks WHERE user_phone = ? AND kg_done = 0').get(phone).c;
+  const top = db.prepare('SELECT name, kind, weight FROM kg_nodes WHERE user_phone = ? ORDER BY weight DESC, id DESC LIMIT 12').all(phone);
+  return sendJSON(res, 200, { ok: true, nodes, edges, pending, top });
+}
+
+/* 对未处理的切块抽知识点：每次最多 KG_BATCH 块，前端可以循环调用显示进度 */
+async function apiKgBuild(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const body = await readJSON(req);
+  const fileId = body.fileId ? String(body.fileId) : '';
+  const limit = Math.min(Math.max(Number(body.limit) || KG_BATCH, 1), 10);
+
+  const rows = fileId
+    ? db.prepare('SELECT id, file_id, text FROM chunks WHERE user_phone = ? AND file_id = ? AND kg_done = 0 ORDER BY id LIMIT ?').all(phone, fileId, limit)
+    : db.prepare('SELECT id, file_id, text FROM chunks WHERE user_phone = ? AND kg_done = 0 ORDER BY id LIMIT ?').all(phone, limit);
+
+  if (!rows.length) {
+    const pending = db.prepare('SELECT COUNT(*) c FROM chunks WHERE user_phone = ? AND kg_done = 0').get(phone).c;
+    return sendJSON(res, 200, { ok: true, processed: 0, pending, nodes: 0, edges: 0, done: pending === 0 });
+  }
+
+  let newNodes = 0, newEdges = 0;
+  const insNode = db.prepare('INSERT OR IGNORE INTO kg_nodes (user_phone,file_id,name,kind,weight,created_at) VALUES (?,?,?,?,1,?)');
+  const bumpNode = db.prepare('UPDATE kg_nodes SET weight = weight + 1 WHERE user_phone = ? AND name = ?');
+  const insEdge = db.prepare('INSERT OR IGNORE INTO kg_edges (user_phone,file_id,a,rel,b,created_at) VALUES (?,?,?,?,?,?)');
+
+  for (const row of rows) {
+    let parsed = null;
+    try {
+      const prompt = '从下面这段教学内容里抽取知识点。只输出 JSON，不要任何解释、不要代码块。\n' +
+        '格式：{"nodes":[{"name":"知识点名称","kind":"概念|方法|公式|实验|例题"}],"edges":[{"a":"上位知识点","rel":"包含|前置|相关","b":"下位知识点"}]}\n' +
+        '要求：nodes 3~8 个，名称不超过 12 字；edges 只连本段里出现过的知识点，最多 6 条；没有关系就返回空数组。\n\n' +
+        '【内容】\n' + String(row.text || '').slice(0, 1200);
+      const out = await llm.planStep({ messages: [{ role: 'user', content: prompt }], tools: [], mode: '通用', role: '老师' });
+      const raw = String(out.content || '');
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) parsed = JSON.parse(m[0]);
+    } catch (e) {
+      console.error('[图谱] 抽取失败：' + e.message);
+    }
+    if (parsed) {
+      const ts = nowISO();
+      (Array.isArray(parsed.nodes) ? parsed.nodes : []).slice(0, 8).forEach((n) => {
+        const name = String((n && n.name) || '').trim().slice(0, 20);
+        if (!name) return;
+        const kind = String((n && n.kind) || '概念').slice(0, 8);
+        const r = insNode.run(phone, row.file_id, name, kind, ts);
+        if (r.changes) newNodes++; else bumpNode.run(phone, name);
+      });
+      (Array.isArray(parsed.edges) ? parsed.edges : []).slice(0, 6).forEach((e2) => {
+        const a = String((e2 && e2.a) || '').trim().slice(0, 20);
+        const b = String((e2 && e2.b) || '').trim().slice(0, 20);
+        const rel = String((e2 && e2.rel) || '相关').slice(0, 6);
+        if (!a || !b || a === b) return;
+        const r = insEdge.run(phone, row.file_id, a, rel, b, ts);
+        if (r.changes) newEdges++;
+      });
+    }
+    db.prepare('UPDATE chunks SET kg_done = 1 WHERE id = ?').run(row.id);
+  }
+
+  const pending = db.prepare('SELECT COUNT(*) c FROM chunks WHERE user_phone = ? AND kg_done = 0').get(phone).c;
+  console.log(`[图谱] ${maskPhone(phone)} 处理 ${rows.length} 块 → +${newNodes} 节点 +${newEdges} 关系，剩余 ${pending} 块`);
+  return sendJSON(res, 200, {
+    ok: true,
+    processed: rows.length,
+    pending,
+    nodes: newNodes,
+    edges: newEdges,
+    done: pending === 0
+  });
+}
+
+/* ============================== 班级（邀请码） ============================== */
+function genClassCode() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) out += abc[crypto.randomInt(abc.length)];
+  return out;
+}
+
+async function apiClasses(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return sendJSON(res, 200, { ok: true, isTeacher: false, items: [] });
+  const me = db.prepare('SELECT phone, role, name FROM users WHERE phone = ?').get(phone);
+  const isTeacher = me && me.role === '老师';
+
+  if (req.method === 'POST') {
+    if (!isTeacher) return fail(res, 403, 'FORBIDDEN', '只有老师可以建班');
+    const body = await readJSON(req);
+    const name = String(body.name || '').trim().slice(0, 30) || '我的班级';
+    let code = genClassCode();
+    for (let i = 0; i < 5 && db.prepare('SELECT id FROM classes WHERE code = ?').get(code); i++) code = genClassCode();
+    const id = 'cls_' + crypto.randomBytes(6).toString('hex');
+    db.prepare('INSERT INTO classes (id,teacher_phone,name,code,created_at) VALUES (?,?,?,?,?)').run(id, phone, name, code, nowISO());
+    console.log(`[班级] ${maskPhone(phone)} 建班 ${name}（邀请码 ${code}）`);
+    return sendJSON(res, 200, { ok: true, class: { id, name, code, members: 0 } });
+  }
+
+  if (isTeacher) {
+    const items = db.prepare(
+      `SELECT c.id, c.name, c.code, c.created_at,
+              (SELECT COUNT(*) FROM class_members m WHERE m.class_id = c.id) AS members
+         FROM classes c WHERE c.teacher_phone = ? ORDER BY c.created_at DESC`
+    ).all(phone);
+    return sendJSON(res, 200, { ok: true, isTeacher: true, items });
+  }
+  const items = db.prepare(
+    `SELECT c.id, c.name, c.code, m.joined_at,
+            (SELECT name FROM users u WHERE u.phone = c.teacher_phone) AS teacher
+       FROM class_members m JOIN classes c ON c.id = m.class_id
+      WHERE m.student_phone = ? ORDER BY m.joined_at DESC`
+  ).all(phone);
+  return sendJSON(res, 200, { ok: true, isTeacher: false, items });
+}
+
+async function apiJoinClass(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const body = await readJSON(req);
+  const code = String(body.code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) return fail(res, 400, 'BAD_CODE', '邀请码是 6 位字母数字', 'code');
+  const cls = db.prepare('SELECT id, name, teacher_phone FROM classes WHERE code = ?').get(code);
+  if (!cls) return fail(res, 404, 'CLASS_NOT_FOUND', '没有找到这个邀请码对应的班级', 'code');
+  const me = db.prepare('SELECT role FROM users WHERE phone = ?').get(phone);
+  if (me && me.role === '老师') return fail(res, 400, 'IS_TEACHER', '老师账号不能加入别的班级');
+  db.prepare('INSERT OR IGNORE INTO class_members (class_id,student_phone,joined_at) VALUES (?,?,?)').run(cls.id, phone, nowISO());
+  console.log(`[班级] ${maskPhone(phone)} 加入 ${cls.name}`);
+  const members = db.prepare('SELECT COUNT(*) c FROM class_members WHERE class_id = ?').get(cls.id).c;
+  return sendJSON(res, 200, { ok: true, class: { id: cls.id, name: cls.name, code, members } });
 }
 
 /* 重命名会话（教案 / PPT / 导图等生成会话用它写一个人类可读的标题） */
@@ -1135,6 +1368,11 @@ async function apiGetPpt(req, res) {
   'POST /api/files': apiUploadFile,
   'GET /api/files': apiFiles,
   'DELETE /api/files': apiDeleteFile,
+  'GET /api/kg': apiKgSummary,
+  'POST /api/kg/build': apiKgBuild,
+  'GET /api/classes': apiClasses,
+  'POST /api/classes': apiClasses,
+  'POST /api/classes/join': apiJoinClass,
   'POST /api/ppt': apiMakePpt,
   'GET /api/ppt': apiGetPpt
 };

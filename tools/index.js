@@ -257,7 +257,34 @@ const toolMakePpt = {
   }
 };
 
-const TOOLS = [toolGetTime, toolCalc, toolQueryDb, toolSearchMessages, toolListCourseware, toolReadCourseware, toolMakePpt];
+/** 8) 在课程资料切块里做关键词检索 */
+const toolSearchCourseware = {
+  name: 'search_courseware',
+  description: '在当前用户上传的课程资料（教材/课件/习题的正文切块）里按关键词检索原文片段。用户问"我的资料里怎么写的""课件上怎么讲的""资料里有没有提到X"时必须先调用本工具，不要凭空回答。',
+  parameters: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: '关键词或短语，例如「光合作用」「二次函数顶点」' },
+      limit: { type: 'number', description: '返回条数，默认 4，最多 8' }
+    },
+    required: ['query']
+  },
+  run(args, ctx) {
+    if (!ctx || !ctx.db) throw new Error('缺少数据库上下文');
+    const kw = String((args && args.query) || '').trim();
+    if (!kw) throw new Error('query 不能为空');
+    const limit = Math.min(Math.max(Number(args.limit) || 4, 1), 8);
+    const rows = ctx.db.prepare(
+      `SELECT c.file_id, f.orig_name AS name, c.idx, substr(c.text, 1, 380) AS snippet
+         FROM chunks c LEFT JOIN files f ON f.id = c.file_id
+        WHERE c.user_phone = ? AND c.text LIKE ?
+        ORDER BY c.id LIMIT ?`
+    ).all(ctx.userPhone || '', '%' + kw + '%', limit);
+    return { query: kw, hits: rows.length, results: rows };
+  }
+};
+
+const TOOLS = [toolGetTime, toolCalc, toolQueryDb, toolSearchMessages, toolListCourseware, toolReadCourseware, toolMakePpt, toolSearchCourseware];
 
 /** 给模型看的工具定义（OpenAI / 智谱通用格式） */
 const defs = TOOLS.map((t) => ({

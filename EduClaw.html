@@ -1256,6 +1256,28 @@
   html[data-theme="dark"] .pn-file{background:#262133;border-color:rgba(255,255,255,.07)}
   html[data-theme="dark"] .pn-file .pf-tx b{color:#eae6f3}
   html[data-theme="dark"] .pn-file .pf-tx span{color:#9a92ab}
+  /* 课程资料：知识图谱状态 */
+  .pn-kg{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;
+    background:linear-gradient(160deg,#f5f0fd,#fbf1f6);border:1px solid rgba(123,99,184,.2);font-size:11px;color:#6b6478}
+  .pn-kg b{color:#5a4693;font-size:12.5px}
+  .pn-kg .kg-top{display:flex;flex-wrap:wrap;gap:5px}
+  .pn-kg .kg-top i{font-style:normal;font-size:10px;padding:2px 8px;border-radius:20px;
+    background:rgba(139,115,201,.14);color:#5a4693}
+  html[data-theme="dark"] .pn-kg{background:linear-gradient(160deg,#2c2540,#332a48);border-color:rgba(160,138,206,.26);color:#b3abc2}
+  html[data-theme="dark"] .pn-kg b{color:#cfc0f2}
+  html[data-theme="dark"] .pn-kg .kg-top i{background:rgba(160,138,206,.22);color:#cfc0f2}
+  /* 班级行 */
+  .cls-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:#fff;
+    border:1px solid rgba(64,44,86,.07);margin-bottom:6px}
+  .cls-row .cls-name{flex:1;min-width:0;font-size:12px;color:#332e3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cls-row .cls-meta{font-size:10.5px;color:#a099a8;flex:0 0 auto}
+  .cls-row .cls-code{flex:0 0 auto;border:0;border-radius:8px;padding:3px 9px;cursor:pointer;font-family:ui-monospace,monospace;
+    font-size:11px;letter-spacing:1px;color:#5a4693;background:rgba(139,115,201,.14)}
+  .cls-row .cls-code:hover{background:rgba(139,115,201,.24)}
+  html[data-theme="dark"] .cls-row{background:#262133;border-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .cls-row .cls-name{color:#eae6f3}
+  html[data-theme="dark"] .cls-row .cls-meta{color:#9a92ab}
+  html[data-theme="dark"] .cls-row .cls-code{color:#cfc0f2;background:rgba(160,138,206,.22)}
   .kpi .kv small{color:#a89fb0}
   /* 输入框右侧的拍照按钮 */
   .cam{width:28px;height:28px;position:relative}
@@ -4362,20 +4384,22 @@
       }
     },
 
-    /* 课件库：真实上传 + 配套练习 */
+    /* 课程资料：上传 → 自动切块入库 → 抽知识点（学情看板与答疑检索的数据底座） */
     files: {
-      ico: 'folder', title: '课件库',
-      sub: function () { return '上传课件让 AI 读正文，再一键出配套练习'; },
+      ico: 'folder', title: '课程资料',
+      sub: function () { return '教材 / 课件 / 习题，自动切块入库'; },
       render: function () {
         return '<div class="pn-actions">' +
-            '<button class="pn-btn primary" data-act="file-pick">上传课件（txt / md / docx）</button>' +
+            '<button class="pn-btn primary" data-act="file-pick">上传资料（txt / md / docx）</button>' +
+            '<button class="pn-btn" data-act="kg-all">更新知识图谱</button>' +
           '</div>' +
+          '<div id="kgBox" class="pn-kg"><span>知识图谱：读取中…</span></div>' +
           '<input type="file" id="fileInput" hidden multiple ' +
             'accept=".txt,.md,.markdown,.csv,.json,.html,.htm,.docx,.pdf,.ppt,.pptx,.xls,.xlsx" />' +
           '<div id="fileListBox"><p class="pn-note">读取中…</p></div>' +
-          '<p class="pn-note">txt / md / docx 能直接抽出正文，AI 才能据此出题；PDF、PPT、Excel 只保存文件，读不出正文。单个文件上限 12 MB。</p>';
+          '<p class="pn-note">txt / md / docx 能抽出正文并自动切块；PDF、PPT、Excel 只保存文件、读不出正文。单个文件上限 12 MB。</p>';
       },
-      after: function () { bindFileInput(); loadFiles(); }
+      after: function () { bindFileInput(); loadFiles(); loadKg(); }
     },
 
     /* 设置 */
@@ -4427,9 +4451,12 @@
             '<div class="kv"><span>身份</span><b>' + (u ? u.role : '—') + '</b></div>' +
             '<div class="kv"><span>最近登录</span><b>' + (u && u.lastLoginAt ? u.lastLoginAt : '本次') + '</b></div>' +
           '</div>' +
+          '<p class="pn-label">班级</p>' +
+          '<div id="classBox" class="pn-note">读取中…</div>' +
           '<div class="pn-actions"><button class="pn-btn" data-act="open-settings">设置</button>' +
           '<button class="pn-btn danger" data-act="logout">退出登录</button></div>';
-      }
+      },
+      after: function () { loadClasses(); }
     }
   };
 
@@ -4614,6 +4641,7 @@
     var noText = results.filter(function (r) { return r.ok && !r.chars; });
     var bad = results.filter(function (r) { return !r.ok; });
     loadFiles();
+    loadKg();
     if (okN) {
       addNotice('课件上传成功', okN + ' 个文件' + (noText.length ? '（' + noText.length + ' 个读不出正文）' : ''));
       say('已上传 ' + okN + ' 个课件' + (noText.length ? '，其中 ' + noText.length + ' 个读不出正文' : ''));
@@ -4630,27 +4658,154 @@
   function loadFiles() {
     var box = document.getElementById('fileListBox');
     if (!box) return;
-    if (!window.EC || window.EC.offline) { box.innerHTML = '<p class="pn-note">离线模式不能上传课件</p>'; return; }
+    if (!window.EC || window.EC.offline) { box.innerHTML = '<p class="pn-note">离线模式不能上传资料</p>'; return; }
     window.EC.get('/files').then(function (r) {
       if (!box.isConnected) return;
       var items = (r && r.ok && r.data.items) || [];
       if (!items.length) {
-        box.innerHTML = emptyBox('folder', '课件库是空的', '点上面的「上传课件」传一份 txt / md / docx，AI 就能读正文并出配套练习。');
+        box.innerHTML = emptyBox('folder', '资料库是空的', '点上面的「上传资料」传一份 txt / md / docx，会自动切块入库，再抽知识点。');
         return;
       }
-      box.innerHTML = '<p class="pn-label">我的课件 · ' + items.length + ' 份</p>' + items.map(function (f) {
+      box.innerHTML = '<p class="pn-label">我的资料 · ' + items.length + ' 份</p>' + items.map(function (f) {
         var canRead = Number(f.chars) > 0;
+        var todo = Number(f.chunks_todo) || 0;
         return '<div class="pn-file">' +
             '<div class="pf-tx">' +
               '<b title="' + esc2(f.name) + '">' + esc2(f.name) + '</b>' +
-              '<span>' + fmtSize(f.size) + ' · ' + (canRead ? '正文 ' + f.chars + ' 字' : '读不出正文（PDF/PPT/Excel）') + '</span>' +
+              '<span>' + fmtSize(f.size) + ' · ' +
+                (canRead
+                  ? ('正文 ' + f.chars + ' 字 · ' + (Number(f.chunks) || 0) + ' 块 · ' + (Number(f.kg_nodes) || 0) + ' 个知识点')
+                  : '读不出正文（PDF/PPT/Excel）') +
+              '</span>' +
             '</div>' +
+            (canRead && todo > 0
+              ? '<button class="pn-btn" data-act="kg-file" data-id="' + esc2(f.id) + '" title="对这份资料抽知识点">抽知识点</button>'
+              : '') +
             '<button class="pn-btn' + (canRead ? ' primary' : '') + '" data-act="file-exercise" data-id="' + esc2(f.id) + '" data-name="' + esc2(f.name) + '"' +
-              (canRead ? '' : ' disabled title="这份课件抽不出正文，换 txt/md/docx"') + '>配套练习</button>' +
-            '<button class="row-del" data-act="file-del" data-id="' + esc2(f.id) + '" title="删除这份课件">✕</button>' +
+              (canRead ? '' : ' disabled title="这份资料抽不出正文，换 txt/md/docx"') + '>配套练习</button>' +
+            '<button class="row-del" data-act="file-del" data-id="' + esc2(f.id) + '" title="删除这份资料">✕</button>' +
           '</div>';
       }).join('');
-    }, function () { if (box.isConnected) box.innerHTML = '<p class="pn-note">读取课件列表失败，稍后再试</p>'; });
+    }, function () { if (box.isConnected) box.innerHTML = '<p class="pn-note">读取资料列表失败，稍后再试</p>'; });
+  }
+
+  /* ---------- 知识图谱：状态 + 抽取 ---------- */
+  function loadKg() {
+    var box = document.getElementById('kgBox');
+    if (!box) return;
+    if (!window.EC || window.EC.offline) { box.innerHTML = '<span>离线模式没有知识图谱</span>'; return; }
+    window.EC.get('/kg').then(function (r) {
+      if (!box.isConnected) return;
+      var d = (r && r.ok && r.data) || {};
+      var top = (d.top || []).slice(0, 8).map(function (n) {
+        return '<i>' + esc2(n.name) + '</i>';
+      }).join('');
+      if (!Number(d.nodes) && !Number(d.pending)) {
+        box.innerHTML = '<span>知识图谱还是空的：上传 txt / md / docx 资料后，点「抽知识点」或「更新知识图谱」。</span>';
+        return;
+      }
+      box.innerHTML =
+        '<span><b>' + (d.nodes || 0) + '</b> 个知识点 · <b>' + (d.edges || 0) + '</b> 条关系' +
+        ((d.pending || 0) > 0 ? ' · 待抽取 <b>' + d.pending + '</b> 块' : ' · 已全部抽完') + '</span>' +
+        (top ? '<div class="kg-top">' + top + '</div>' : '');
+    }, function () { if (box.isConnected) box.innerHTML = '<span>知识图谱读取失败</span>'; });
+  }
+
+  function kgBuild(fileId) {
+    var box = document.getElementById('kgBox');
+    var rounds = 0;
+    var totalNodes = 0, totalEdges = 0;
+    function step() {
+      if (!box || !box.isConnected) return;
+      if (rounds >= 20) { box.innerHTML = '<span>处理轮次到上限，剩下的可以再点一次「更新知识图谱」</span>'; loadKg(); loadFiles(); return; }
+      rounds++;
+      box.innerHTML = '<span>正在抽知识点… 第 ' + rounds + ' 批（已抽出 ' + totalNodes + ' 个知识点 / ' + totalEdges + ' 条关系）</span>';
+      window.EC.post('/kg/build', { fileId: fileId || '', limit: 5 }).then(function (r) {
+        if (!r || !r.ok) {
+          box.innerHTML = '<span>' + esc2((r && r.data && r.data.error) || '抽取失败') + '</span>';
+          return;
+        }
+        var d = r.data || {};
+        totalNodes += Number(d.nodes) || 0;
+        totalEdges += Number(d.edges) || 0;
+        if (d.done || !d.processed) {
+          box.innerHTML = '<span>抽取完成：新增 <b>' + totalNodes + '</b> 个知识点 · <b>' + totalEdges + '</b> 条关系</span>';
+          addNotice('知识图谱已更新', '新增 ' + totalNodes + ' 个知识点 / ' + totalEdges + ' 条关系');
+          say('知识图谱已更新');
+          loadKg();
+          loadFiles();
+          return;
+        }
+        step();
+      }, function () {
+        box.innerHTML = '<span>网络异常，抽取中断</span>';
+      });
+    }
+    step();
+  }
+
+  /* ---------- 班级：老师建班发码，学生凭码加入 ---------- */
+  function loadClasses() {
+    var box = document.getElementById('classBox');
+    if (!box) return;
+    if (!window.EC || window.EC.offline) { box.innerHTML = '<span>离线模式没有班级</span>'; return; }
+    window.EC.get('/classes').then(function (r) {
+      if (!box.isConnected) return;
+      var d = (r && r.ok && r.data) || {};
+      var items = d.items || [];
+      if (d.isTeacher) {
+        var list = items.length
+          ? items.map(function (c) {
+              return '<div class="cls-row">' +
+                  '<span class="cls-name">' + esc2(c.name) + '</span>' +
+                  '<span class="cls-meta">' + c.members + ' 人</span>' +
+                  '<button class="cls-code" data-act="copy-code" data-code="' + esc2(c.code) + '" title="点击复制邀请码">' + esc2(c.code) + '</button>' +
+                '</div>';
+            }).join('')
+          : '<span>还没有班级，建一个把邀请码发给学生。</span>';
+        box.innerHTML = list +
+          '<div class="pn-addline" style="margin-top:8px">' +
+            '<input id="clsName" type="text" placeholder="班级名称，例如 初二(3)班" />' +
+            '<button class="pn-btn primary" data-act="cls-create">建班</button>' +
+          '</div>' +
+          '<p class="pn-note">邀请码 6 位，学生登录后在「我的账号 → 班级」填入即可加入。</p>';
+        var inp = document.getElementById('clsName');
+        if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); createClass(); } });
+      } else {
+        box.innerHTML = (items.length
+          ? items.map(function (c) {
+              return '<div class="cls-row"><span class="cls-name">' + esc2(c.name) + '</span>' +
+                '<span class="cls-meta">' + esc2(c.teacher || '老师') + '</span></div>';
+            }).join('')
+          : '<span>还没加入班级。</span>') +
+          '<div class="pn-addline" style="margin-top:8px">' +
+            '<input id="clsCode" type="text" maxlength="6" placeholder="输入 6 位邀请码" style="text-transform:uppercase" />' +
+            '<button class="pn-btn primary" data-act="cls-join">加入</button>' +
+          '</div>';
+      }
+    }, function () { if (box.isConnected) box.innerHTML = '<span>班级读取失败</span>'; });
+  }
+
+  function createClass() {
+    var inp = document.getElementById('clsName');
+    var name = inp ? String(inp.value || '').trim() : '';
+    if (!name) { say('先写个班级名称'); if (inp) inp.focus(); return; }
+    window.EC.post('/classes', { name: name }).then(function (r) {
+      if (!r || !r.ok) { say('建班失败：' + ((r && r.data && r.data.error) || '未知错误')); return; }
+      say('班级已创建，邀请码 ' + r.data.class.code);
+      loadClasses();
+    }, function () { say('建班失败，网络异常'); });
+  }
+
+  function joinClass() {
+    var inp = document.getElementById('clsCode');
+    var code = inp ? String(inp.value || '').trim().toUpperCase() : '';
+    if (!/^[A-Z0-9]{6}$/.test(code)) { say('邀请码是 6 位字母数字'); if (inp) inp.focus(); return; }
+    window.EC.post('/classes/join', { code: code }).then(function (r) {
+      if (!r || !r.ok) { say('加入失败：' + ((r && r.data && r.data.error) || '未知错误')); return; }
+      say('已加入「' + r.data.class.name + '」');
+      loadClasses();
+    }, function () { say('加入失败，网络异常'); });
   }
 
   /* ---------- 面板内动作（事件委托） ---------- */
@@ -4755,6 +4910,17 @@
       lsSet('sched', []);
       openPanel('schedule');
       say('日程已清空'); return;
+    }
+    if (act === 'kg-all') { kgBuild(''); return; }
+    if (act === 'kg-file') { kgBuild(el.getAttribute('data-id') || ''); return; }
+    if (act === 'cls-create') { createClass(); return; }
+    if (act === 'cls-join') { joinClass(); return; }
+    if (act === 'copy-code') {
+      var cc = el.getAttribute('data-code') || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cc).then(function () { say('邀请码已复制：' + cc); }, function () { say('邀请码：' + cc); });
+      } else say('邀请码：' + cc);
+      return;
     }
     if (act === 'file-pick') {
       var fi = document.getElementById('fileInput');
