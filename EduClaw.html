@@ -1278,6 +1278,54 @@
   html[data-theme="dark"] .cls-row .cls-name{color:#eae6f3}
   html[data-theme="dark"] .cls-row .cls-meta{color:#9a92ab}
   html[data-theme="dark"] .cls-row .cls-code{color:#cfc0f2;background:rgba(160,138,206,.22)}
+  /* 学情看板：热点标签 / 难点排序 / 答疑记录 */
+  .ana-hot{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+  .ana-tag{border:0;cursor:pointer;font:inherit;font-size:11px;padding:4px 10px;border-radius:20px;
+    background:rgba(139,115,201,.13);color:#5a4693;display:inline-flex;align-items:center;gap:4px}
+  .ana-tag i,.ana-tag em{font-style:normal}
+  .ana-tag b{font-size:11.5px;color:#4b3a80}
+  .ana-tag em{font-size:9.5px;padding:0 4px;border-radius:8px;background:rgba(214,86,110,.16);color:#b03a55}
+  .ana-tag.on{background:#7b63b8;color:#fff}
+  .ana-tag.on b,.ana-tag.on em{color:#fff}
+  .ana-tag.on em{background:rgba(255,255,255,.24)}
+  .ana-tag.static{cursor:default}
+  .ana-diff-box{display:flex;flex-direction:column;gap:6px;margin:2px 0 4px}
+  .ana-diff{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:11px;background:#fff;
+    border:1px solid rgba(64,44,86,.08)}
+  .ana-diff .ad-rank{flex:0 0 18px;height:18px;border-radius:6px;font-size:10.5px;line-height:18px;text-align:center;
+    background:rgba(139,115,201,.16);color:#5a4693}
+  .ana-diff .ad-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .ana-diff .ad-tx b{font-size:12px;color:#332e3d}
+  .ana-diff .ad-tx span{font-size:10.5px;color:#a099a8}
+  .ana-diff .ad-tx .ad-q{color:#7d7590;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ana-diff .pn-btn{flex:0 0 auto;padding:4px 9px;font-size:11px}
+  .ana-qa{padding:8px 10px;border-radius:11px;background:#fff;border:1px solid rgba(64,44,86,.08);
+    margin-bottom:6px;cursor:pointer}
+  .ana-qa .aq-top{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+  .ana-qa .aq-name{font-size:11px;color:#5a4693;font-weight:600}
+  .ana-qa .aq-flag{font-size:9.5px;padding:1px 5px;border-radius:7px;background:rgba(214,86,110,.14);color:#b03a55}
+  .ana-qa .aq-time{font-size:10px;color:#b3abbd;margin-left:auto}
+  .ana-qa .aq-more{font-size:10px;color:#8a7fb0}
+  .ana-qa .aq-q{font-size:11.5px;color:#3a3446;line-height:1.5}
+  .ana-qa .aq-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .ana-qa .aq-tags i{font-style:normal;font-size:9.5px;padding:1px 7px;border-radius:20px;
+    background:rgba(139,115,201,.12);color:#5a4693}
+  .ana-qa .aq-ans{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(64,44,86,.12);
+    font-size:11px;color:#6b6478;line-height:1.55}
+  .ana-qa.open{border-color:rgba(139,115,201,.4);background:#fcfaff}
+  html[data-theme="dark"] .ana-tag{background:rgba(160,138,206,.2);color:#cfc0f2}
+  html[data-theme="dark"] .ana-tag b{color:#eee7ff}
+  html[data-theme="dark"] .ana-tag.on{background:#8b73c9;color:#fff}
+  html[data-theme="dark"] .ana-diff{background:#262133;border-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .ana-diff .ad-tx b{color:#eae6f3}
+  html[data-theme="dark"] .ana-diff .ad-tx span{color:#928aa3}
+  html[data-theme="dark"] .ana-diff .ad-rank{background:rgba(160,138,206,.22);color:#cfc0f2}
+  html[data-theme="dark"] .ana-qa{background:#262133;border-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .ana-qa .aq-name{color:#cfc0f2}
+  html[data-theme="dark"] .ana-qa .aq-q{color:#ded9ea}
+  html[data-theme="dark"] .ana-qa .aq-ans{color:#a8a0b8;border-top-color:rgba(255,255,255,.1)}
+  html[data-theme="dark"] .ana-qa .aq-tags i{background:rgba(160,138,206,.2);color:#cfc0f2}
+  html[data-theme="dark"] .ana-qa.open{background:#2b2440;border-color:rgba(160,138,206,.4)}
   .kpi .kv small{color:#a89fb0}
   /* 输入框右侧的拍照按钮 */
   .cam{width:28px;height:28px;position:relative}
@@ -1666,7 +1714,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6.5 10a5.5 5.5 0 1 1 11 0c0 3.9 1.2 5 1.2 5H5.3s1.2-1.1 1.2-5z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg>
       <span class="rail-dot" id="railDot"></span>
     </button>
-    <button class="rail-btn" data-panel="insights" title="学情数据" aria-label="学情数据" aria-controls="drawer">
+    <button class="rail-btn" data-panel="insights" title="学情看板" aria-label="学情看板" aria-controls="drawer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>
     </button>
     <button class="rail-btn" data-panel="files" title="课件库" aria-label="课件库" aria-controls="drawer">
@@ -4312,76 +4360,37 @@
     },
 
     /* 学情数据：全部按真实使用统计，没用过就是空的 */
+    /* 学情看板：老师按班级看提问热点 / 课堂难点 / 答疑记录；学生看自己的提问回顾 */
     insights: {
-      ico: 'chart', title: '学情数据', sub: '按你的真实使用统计',
-      render: function () {
-        var sched = scheduleList();
-        var dlist = doneList();
-        var notes = noticesList();
-        var total = sched.length + dlist.length + notes.length;
-        if (!total) {
-          return emptyBox('chart', '还没有可统计的数据', '你生成过教案 / 导图、加过日程或产生过通知之后，这里会有真实的统计。') +
-            '<div class="pn-actions"><button class="pn-btn primary" data-act="fill">先要一份分析框架</button></div>' +
-            '<p class="pn-note">不编造数字：这里只显示你自己产生的数据。</p>';
-        }
-        var kpis = '<div class="kpi-grid">' +
-            '<div class="kpi"><b>' + sched.length + '</b><span>今天日程</span></div>' +
-            '<div class="kpi"><b>' + dlist.length + '</b><span>生成成果</span></div>' +
-            '<div class="kpi"><b>' + noticesList().length + '</b><span>通知</span></div>' +
-            '<div class="kpi"><b id="insightConvNum">—</b><span>历史会话</span></div>' +
-          '</div>' +
-          '<p class="pn-label">最近 7 天对话活跃</p>' +
-          '<div class="kpi" style="padding:12px" id="insightConvBox"><span style="color:#a89fb0;font-size:11.5px">读取中…</span></div>';
-        var recentDone = dlist.slice(0, 5).map(function (d) {
-          return '<div class="pn-row static">' + ic('doc') +
-            '<span class="r-tx"><b>' + esc2(d.k) + ' · ' + esc2(String(d.t || '').slice(0, 16)) + '</b>' +
-            '<span>' + relTime(d.ts) + '</span></span></div>';
-        }).join('');
-        return kpis +
-          (recentDone ? '<p class="pn-label">最近的成果</p>' + recentDone : '') +
-          '<div class="pn-actions"><button class="pn-btn primary" data-act="fill">让 EduClaw 写小结</button></div>';
+      ico: 'chart', title: '学情看板',
+      sub: function () {
+        var u = user();
+        return (u && u.role === '老师') ? '按班级看提问热点与课堂难点' : '你问过什么、涉及哪些知识点';
       },
-      after: function () {
-        var box = $('insightConvBox');
-        if (!box || !window.EC) return;
-        window.EC.get('/conversations').then(function (r) {
-          if (!box.isConnected) return;
-          var items = (r.ok && r.data.items) || [];
-          var num = $('insightConvNum');
-          if (num) num.textContent = items.length;
-          if (!items.length) {
-            box.innerHTML = '<span style="color:#a89fb0;font-size:11.5px">还没有对话记录</span>';
-            return;
-          }
-          var days = [];
-          for (var i = 6; i >= 0; i--) {
-            var d = new Date();
-            d.setDate(d.getDate() - i);
-            days.push({
-              key: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(),
-              label: ['日', '一', '二', '三', '四', '五', '六'][d.getDay()],
-              n: 0
-            });
-          }
-          items.forEach(function (it) {
-            var raw = String(it.updated_at || '').trim().replace(' ', 'T');
-            if (!raw) return;
-            if (!/(?:z|[+-]\d{2}:?\d{2})$/i.test(raw)) raw += 'Z';   /* 后端是 UTC 无时区 */
-            var t = Date.parse(raw);
-            if (!t) return;
-            var dd = new Date(t);
-            var key = dd.getFullYear() + '-' + (dd.getMonth() + 1) + '-' + dd.getDate();
-            days.forEach(function (d) { if (d.key === key) d.n++; });
-          });
-          var max = Math.max.apply(null, days.map(function (d) { return d.n; }).concat([1]));
-          box.innerHTML = '<div class="bars">' + days.map(function (d) {
-            var h = Math.max(6, Math.round((d.n / max) * 100));
-            return '<span class="b"><i style="height:' + h + '%"></i><em>' + d.label + '</em></span>';
-          }).join('') + '</div>';
-        }).catch(function () {
-          if (box.isConnected) box.innerHTML = '<span style="color:#a89fb0;font-size:11.5px">读取失败</span>';
-        });
-      }
+      render: function () {
+        var u = user();
+        var isT = !!u && u.role === '老师';
+        var sched = scheduleList(), dlist = doneList(), notes = noticesList();
+        var own = '';
+        if (sched.length || dlist.length || notes.length) {
+          own = '<p class="pn-label">我的使用</p>' +
+            '<div class="kpi-grid">' +
+              '<div class="kpi"><b>' + sched.length + '</b><span>今天日程</span></div>' +
+              '<div class="kpi"><b>' + dlist.length + '</b><span>生成成果</span></div>' +
+              '<div class="kpi"><b>' + notes.length + '</b><span>通知</span></div>' +
+            '</div>';
+        }
+        return '<div class="pn-actions">' +
+            '<button class="pn-btn primary" data-act="ana-refresh">更新' + (isT ? '班级学情' : '我的提问') + '</button>' +
+            (isT ? '<button class="pn-btn" data-act="ana-ai" title="让模型给没打上知识点的提问补标签（会消耗一次模型调用）">AI 补标签</button>' : '') +
+          '</div>' +
+          '<div id="anaBox"><p class="pn-note">读取学情…</p></div>' +
+          own +
+          '<p class="pn-note">' + (isT
+            ? '只统计已加入班级的学生；老师看到的是「问题 + 回答摘要 + 知识点」，不回放完整对话。'
+            : '这里是你自己的提问回顾；知识点来自老师在课程资料里建的图谱。') + '</p>';
+      },
+      after: function () { anaAutoTried = 0; loadAnalytics(); }
     },
 
     /* 课程资料：上传 → 自动切块入库 → 抽知识点（学情看板与答疑检索的数据底座） */
@@ -4808,6 +4817,181 @@
     }, function () { say('加入失败，网络异常'); });
   }
 
+  /* ---------- 学情看板：提问热点 / 课堂难点 / 答疑记录 ---------- */
+  var anaState = { classId: '', tag: '', openId: 0 };
+  var anaData = null;
+  var anaBusy = false;
+  var anaAutoTried = 0;
+
+  function anaA(s) { return esc2(String(s == null ? '' : s)); }
+
+  function anaChips(tagList, clickable) {
+    return tagList.map(function (t) {
+      var name = typeof t === 'string' ? t : t.tag;
+      var n = typeof t === 'string' ? 0 : t.n;
+      var mk = typeof t === 'string' ? 0 : (t.mistakes || 0);
+      if (!clickable) return '<i class="ana-tag static">' + anaA(name) + (n > 1 ? ' <b>' + n + '</b>' : '') + '</i>';
+      return '<button class="ana-tag' + (anaState.tag === name ? ' on' : '') + '" data-act="ana-tag" data-tag="' + anaA(name) + '">' +
+        anaA(name) + (n ? ' <b>' + n + '</b>' : '') + (mk ? '<em>错' + mk + '</em>' : '') + '</button>';
+    }).join('');
+  }
+
+  function anaQaList(d, showName) {
+    var list = (d.recent || []).filter(function (r) {
+      return !anaState.tag || (r.tags || []).indexOf(anaState.tag) >= 0;
+    });
+    if (!list.length) return '<p class="pn-note">' + (anaState.tag ? '这个知识点下还没有提问记录。' : '还没有答疑记录。') + '</p>';
+    return list.map(function (r) {
+      var open = anaState.openId === r.id;
+      return '<div class="ana-qa' + (open ? ' open' : '') + '" data-act="ana-open" data-id="' + r.id + '">' +
+          '<div class="aq-top">' +
+            (showName ? '<span class="aq-name">' + anaA(r.name) + '</span>' : '') +
+            (r.flag === 'mistake' ? '<span class="aq-flag">错题</span>' : '') +
+            '<span class="aq-time">' + relTime(r.at) + '</span>' +
+            (open ? '<span class="aq-more">收起</span>' : '<span class="aq-more">回答摘要</span>') +
+          '</div>' +
+          '<div class="aq-q">' + anaA(r.q) + '</div>' +
+          ((r.tags || []).length ? '<div class="aq-tags">' + r.tags.map(function (t) { return '<i>' + anaA(t) + '</i>'; }).join('') + '</div>' : '') +
+          (open ? '<div class="aq-ans">' + (r.a ? anaA(r.a) : '（当时没有保存回答）') + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function renderAna() {
+    var box = document.getElementById('anaBox');
+    if (!box || !anaData) return;
+    var d = anaData;
+
+    /* ---- 学生：我的提问回顾 ---- */
+    if (!d.isTeacher) {
+      if (!d.total) {
+        box.innerHTML = emptyBox('chart', '还没有提问记录', '你在对话里问过的内容会在这里按知识点归类，点上面的「更新我的提问」立刻归纳。');
+        return;
+      }
+      var clsLine = (d.classes || []).map(function (c) { return anaA(c.name) + ' · ' + anaA(c.teacher || '老师'); }).join('、');
+      box.innerHTML =
+        '<div class="kpi-grid">' +
+          '<div class="kpi"><b>' + d.total + '</b><span>近 ' + d.days + ' 天提问</span></div>' +
+          '<div class="kpi"><b>' + (d.tags || []).length + '</b><span>涉及知识点</span></div>' +
+          '<div class="kpi"><b>' + (d.recent || []).filter(function (r) { return r.flag === 'mistake'; }).length + '</b><span>错题提问</span></div>' +
+        '</div>' +
+        (clsLine ? '<p class="pn-note">我的班级：' + clsLine + '</p>' : '') +
+        ((d.tags || []).length ? '<p class="pn-label">我问到的知识点</p><div class="ana-hot">' + anaChips(d.tags, false) + '</div>' : '') +
+        '<p class="pn-label">最近提问</p>' + anaQaList(d, false);
+      return;
+    }
+
+    /* ---- 老师：班级学情 ---- */
+    var cls = d.classes || [];
+    if (!cls.length) {
+      box.innerHTML = emptyBox('chart', '还没有班级', '先在「我的账号 → 班级」建一个班，把 6 位邀请码发给学生；学生提问后这里就会出现提问热点和课堂难点。') +
+        '<div class="pn-actions"><button class="pn-btn primary" data-act="ana-account">去建班</button></div>';
+      return;
+    }
+    var sel = anaState.classId || d.classId || cls[0].id;
+    var clsChips = cls.length > 1
+      ? '<p class="pn-label">选择班级</p><div class="ana-hot">' + cls.map(function (c) {
+          return '<button class="ana-tag' + (c.id === sel ? ' on' : '') + '" data-act="ana-class" data-id="' + anaA(c.id) + '">' +
+            anaA(c.name) + ' <b>' + (c.members || 0) + '</b></button>';
+        }).join('') + '</div>'
+      : '';
+
+    var kpis = '<div class="kpi-grid">' +
+        '<div class="kpi"><b>' + (d.students || 0) + '</b><span>班级学生</span></div>' +
+        '<div class="kpi"><b>' + (d.total || 0) + '</b><span>近 ' + d.days + ' 天提问</span></div>' +
+        '<div class="kpi"><b>' + (d.askedStudents || 0) + '</b><span>提问人数</span></div>' +
+        '<div class="kpi"><b>' + (d.pending || 0) + '</b><span>待归纳</span></div>' +
+      '</div>';
+
+    if (!d.total) {
+      var why = d.pending
+        ? '有 ' + d.pending + ' 条新提问还没归纳，点上面的「更新班级学情」。'
+        : (d.students ? '这个班的学生还没提问过。把邀请码发出去，他们提问后会自动按知识点归类。' : '这个班还没有学生加入，先在「我的账号 → 班级」把邀请码发给学生。');
+      box.innerHTML = clsChips + kpis + emptyBox('chart', '还没有提问数据', why);
+      return;
+    }
+
+    var hard = (d.hard || []).map(function (h, i) {
+      return '<div class="ana-diff">' +
+          '<span class="ad-rank">' + (i + 1) + '</span>' +
+          '<span class="ad-tx"><b>' + anaA(h.tag) + '</b>' +
+            '<span>' + h.n + ' 次提问 · ' + h.students + ' 人 · ' + anaA(h.hint) + ' · ' + relTime(h.last) + '</span>' +
+            (h.sample ? '<span class="ad-q">“' + anaA(String(h.sample).slice(0, 38)) + '”</span>' : '') +
+          '</span>' +
+          '<button class="pn-btn" data-act="ana-tag" data-tag="' + anaA(h.tag) + '">看提问</button>' +
+        '</div>';
+    }).join('');
+
+    box.innerHTML = clsChips + kpis +
+      '<p class="pn-label">提问热点 · 近 ' + d.days + ' 天</p>' +
+      '<div class="ana-hot">' + anaChips(d.hot || [], true) + '</div>' +
+      (hard
+        ? '<p class="pn-label">课堂难点识别</p><div class="ana-diff-box">' + hard + '</div>'
+        : '') +
+      '<p class="pn-label">答疑记录' + (anaState.tag ? ' · ' + anaA(anaState.tag) : '') + '</p>' +
+      (anaState.tag ? '<div class="pn-actions"><button class="pn-btn" data-act="ana-tag" data-tag="">显示全部</button></div>' : '') +
+      anaQaList(d, true);
+  }
+
+  function loadAnalytics() {
+    var box = document.getElementById('anaBox');
+    if (!box) return;
+    if (!window.EC || window.EC.offline) { box.innerHTML = '<p class="pn-note">离线模式没有学情数据</p>'; return; }
+    var path = '/analytics' + (anaState.classId ? '?classId=' + encodeURIComponent(anaState.classId) : '');
+    window.EC.get(path).then(function (r) {
+      if (!box.isConnected) return;
+      anaData = (r && r.ok && r.data) || null;
+      if (!anaData) { box.innerHTML = '<p class="pn-note">学情读取失败，稍后再试</p>'; return; }
+      if (anaData.classId) anaState.classId = anaData.classId;
+      renderAna();
+      /* 打开面板发现有新提问就自动归纳一轮，不用先点按钮 */
+      if (anaData.pending > 0 && !anaAutoTried) {
+        anaAutoTried = 1;
+        anaBuild(false);
+      }
+    }, function () {
+      if (box.isConnected) box.innerHTML = '<p class="pn-note">学情读取失败，检查网络后再试</p>';
+    });
+  }
+
+  function anaBuild(withAI) {
+    var box = document.getElementById('anaBox');
+    if (!box || anaBusy) return;
+    anaBusy = true;
+    var rounds = 0, total = 0, aiAdded = 0;
+    function step() {
+      if (!box.isConnected) { anaBusy = false; return; }
+      if (rounds >= 8) {
+        anaBusy = false;
+        say('已归纳 ' + total + ' 条提问，剩下的可以再点一次更新');
+        loadAnalytics();
+        return;
+      }
+      rounds++;
+      box.innerHTML = '<p class="pn-note">正在归纳第 ' + rounds + ' 批提问…（本次已归纳 ' + total + ' 条）</p>';
+      window.EC.post('/analytics/build', { classId: anaState.classId || '', limit: 20, ai: rounds === 1 && !!withAI }).then(function (r) {
+        if (!r || !r.ok) {
+          anaBusy = false;
+          box.innerHTML = '<p class="pn-note">' + anaA((r && r.data && r.data.error) || '归纳失败，稍后再试') + '</p>';
+          return;
+        }
+        total += Number(r.data.processed) || 0;
+        aiAdded += Number(r.data.aiTagged) || 0;
+        if (r.data.done || !r.data.processed) {
+          anaBusy = false;
+          say('学情已更新：新归纳 ' + total + ' 条提问' + (aiAdded ? '（AI 补标签 ' + aiAdded + ' 条）' : ''));
+          loadAnalytics();
+          return;
+        }
+        step();
+      }, function () {
+        anaBusy = false;
+        box.innerHTML = '<p class="pn-note">网络异常，归纳中断</p>';
+      });
+    }
+    step();
+  }
+
   /* ---------- 面板内动作（事件委托） ---------- */
   body.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
@@ -4913,6 +5097,30 @@
     }
     if (act === 'kg-all') { kgBuild(''); return; }
     if (act === 'kg-file') { kgBuild(el.getAttribute('data-id') || ''); return; }
+    if (act === 'ana-refresh') { anaBuild(false); return; }
+    if (act === 'ana-ai') { anaBuild(true); return; }
+    if (act === 'ana-account') { openPanel('account'); return; }
+    if (act === 'ana-class') {
+      anaState.classId = el.getAttribute('data-id') || '';
+      anaState.tag = '';
+      anaState.openId = 0;
+      anaData = null;
+      loadAnalytics();
+      return;
+    }
+    if (act === 'ana-tag') {
+      var anaT = el.getAttribute('data-tag') || '';
+      anaState.tag = (anaState.tag === anaT) ? '' : anaT;
+      anaState.openId = 0;
+      renderAna();
+      return;
+    }
+    if (act === 'ana-open') {
+      var anaId = Number(el.getAttribute('data-id')) || 0;
+      anaState.openId = (anaState.openId === anaId) ? 0 : anaId;
+      renderAna();
+      return;
+    }
     if (act === 'cls-create') { createClass(); return; }
     if (act === 'cls-join') { joinClass(); return; }
     if (act === 'copy-code') {

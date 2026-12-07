@@ -228,6 +228,23 @@ db.exec(`
     joined_at     TEXT NOT NULL,
     PRIMARY KEY (class_id, student_phone)
   );
+
+  /* 答疑记录：老师只看到「问题 + 回答摘要 + 知识点」，完整对话不进这张表 */
+  CREATE TABLE IF NOT EXISTS qa_log (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    msg_id        INTEGER NOT NULL,
+    conv_id       TEXT,
+    student_phone TEXT,
+    question      TEXT NOT NULL,
+    answer        TEXT,
+    tags          TEXT,
+    flag          TEXT,
+    asked_at      TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_qa_msg ON qa_log (msg_id);
+  CREATE INDEX IF NOT EXISTS idx_qa_student ON qa_log (student_phone);
+  CREATE INDEX IF NOT EXISTS idx_qa_time ON qa_log (asked_at);
 `);
 
 /* ============================== 工具 ============================== */
@@ -1270,6 +1287,318 @@ async function apiJoinClass(req, res) {
   return sendJSON(res, 200, { ok: true, class: { id: cls.id, name: cls.name, code, members } });
 }
 
+/* ============================== 学情看板（按班级聚合学生提问） ============================== */
+const ANA_BATCH = Math.max(1, Number(process.env.EC_ANA_BATCH || 20));   /* 一次最多归纳几条提问 */
+
+/* 老师名下（或指定某个班）的学生手机号 */
+function classStudents(teacherPhone, classId) {
+  if (classId) {
+    const own = db.prepare('SELECT id FROM classes WHERE id = ? AND teacher_phone = ?').get(classId, teacherPhone);
+    if (!own) return [];
+    return db.prepare('SELECT student_phone p FROM class_members WHERE class_id = ?').all(classId).map((r) => r.p);
+  }
+  return db.prepare(
+    `SELECT DISTINCT m.student_phone p FROM class_members m
+       JOIN classes c ON c.id = m.class_id WHERE c.teacher_phone = ?`
+  ).all(teacherPhone).map((r) => r.p);
+}
+
+/* 回答只留摘要：去代码块、去 markdown 符号、压成一行（老师不该看到完整对话） */
+function digest(text, max) {
+  return String(text || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/[#>*`_~|]+/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max || 100);
+}
+
+const MISTAKE_RE = /做错|答错|选错|算错|写错|填错|不会做|不会写|不懂|不明白|没听懂|没搞懂|看不懂|搞不清|分不清|为什么.*不对|答案不对|求解释|求助|怎么做/;
+
+/* 用老师自己的知识图谱给提问打标签（纯字符串命中，不花模型调用） */
+function tagByKg(text, nodes) {
+  const hits = [];
+  for (const n of nodes) {
+    const name = String(n.name || '');
+    if (name.length >= 2 && text.indexOf(name) >= 0) {
+      hits.push(name);
+      if (hits.length >= 3) break;
+    }
+  }
+  return hits;
+}
+
+/* 打标签用的知识点：老师用自己的图谱；学生用所在班级老师的图谱（班级共用一套知识点） */
+function kgNamesFor(phone, isTeacher) {
+  if (isTeacher) {
+    return db.prepare('SELECT name FROM kg_nodes WHERE user_phone = ? ORDER BY weight DESC LIMIT 200').all(phone);
+  }
+  return db.prepare(
+    `SELECT n.name FROM kg_nodes n
+       JOIN classes c ON c.teacher_phone = n.user_phone
+       JOIN class_members m ON m.class_id = c.id
+      WHERE m.student_phone = ?
+      GROUP BY n.name ORDER BY MAX(n.weight) DESC LIMIT 200`
+  ).all(phone);
+}
+
+function pendingQaCount(students) {
+  if (!students.length) return 0;
+  const marks = students.map(() => '?').join(',');
+  return db.prepare(
+    `SELECT COUNT(*) c FROM messages m JOIN conversations cv ON cv.id = m.conv_id
+      WHERE m.role = 'user' AND cv.user_phone IN (${marks})
+        AND NOT EXISTS (SELECT 1 FROM qa_log q WHERE q.msg_id = m.id)`
+  ).get(...students).c;
+}
+
+/* 归纳一批学生提问进 qa_log：问题 + 回答摘要 + 知识点，不存完整对话 */
+async function apiAnalyticsBuild(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const me = db.prepare('SELECT role FROM users WHERE phone = ?').get(phone);
+  const isTeacher = !!(me && me.role === '老师');
+
+  let body = {};
+  try { body = await readJSON(req); } catch (e) { body = {}; }
+  const classId = body.classId ? String(body.classId) : '';
+  const limit = Math.min(Math.max(Number(body.limit) || ANA_BATCH, 1), 40);
+  const useAI = !!body.ai;
+
+  /* 老师归纳整班；学生只归纳自己的提问（自己的数据自己看） */
+  const students = isTeacher ? classStudents(phone, classId) : [phone];
+  if (!students.length) return sendJSON(res, 200, { ok: true, processed: 0, pending: 0, tagged: 0, done: true, noClass: true });
+
+  const marks = students.map(() => '?').join(',');
+  const nodes = kgNamesFor(phone, isTeacher);
+
+  /* 顺手给之前没打上标签的老记录补标签（老师这边有图谱，能补上） */
+  let retagged = 0;
+  if (isTeacher && nodes.length) {
+    try {
+      const olds = db.prepare(
+        `SELECT id, question, answer FROM qa_log
+          WHERE student_phone IN (${marks}) AND (tags IS NULL OR tags = '' OR tags = '[]')
+          ORDER BY asked_at DESC LIMIT 20`
+      ).all(...students);
+      const upd = db.prepare('UPDATE qa_log SET tags = ? WHERE id = ?');
+      for (const o of olds) {
+        const tags = tagByKg(String(o.question || '') + ' ' + String(o.answer || ''), nodes);
+        if (tags.length) { upd.run(JSON.stringify(tags), o.id); retagged++; }
+      }
+    } catch (e) {
+      console.error('[学情] 补标签失败：' + e.message);
+    }
+  }
+
+  const rows = db.prepare(
+    `SELECT m.id, m.conv_id, m.content, m.created_at, cv.user_phone AS sp
+       FROM messages m JOIN conversations cv ON cv.id = m.conv_id
+      WHERE m.role = 'user' AND cv.user_phone IN (${marks})
+        AND NOT EXISTS (SELECT 1 FROM qa_log q WHERE q.msg_id = m.id)
+      ORDER BY m.id ASC LIMIT ?`
+  ).all(...students, limit);
+
+  if (!rows.length) {
+    return sendJSON(res, 200, { ok: true, processed: 0, pending: 0, tagged: 0, retagged, done: true });
+  }
+
+  const ansStmt = db.prepare(
+    "SELECT content FROM messages WHERE conv_id = ? AND role = 'assistant' AND id > ? ORDER BY id ASC LIMIT 1"
+  );
+  const ins = db.prepare(
+    'INSERT OR IGNORE INTO qa_log (msg_id,conv_id,student_phone,question,answer,tags,flag,asked_at,created_at) VALUES (?,?,?,?,?,?,?,?,?)'
+  );
+
+  /* ① 先做本地归纳：截断问题、取回答摘要、按知识图谱命中打标签 */
+  const items = [];
+  for (const row of rows) {
+    const q = digest(row.content, 120);
+    if (q.length < 4) {   /* 「好」「继续」这类没有信息量，直接标记已处理 */
+      ins.run(row.id, row.conv_id, row.sp, q || '（空提问）', '', '[]', '', row.created_at, nowISO());
+      continue;
+    }
+    const a = ansStmt.get(row.conv_id, row.id);
+    const ans = digest(a ? a.content : '', 90);
+    let tags = tagByKg(q + ' ' + ans, nodes);
+    items.push({
+      msgId: row.id, convId: row.conv_id, phone: row.sp,
+      q, ans, tags,
+      flag: MISTAKE_RE.test(q) ? 'mistake' : '',
+      at: row.created_at
+    });
+  }
+
+  /* ② 没命中知识点的，可选让模型补标签（一次调用最多处理 12 条） */
+  let taggedByAI = 0;
+  if (useAI) {
+    const todo = items.filter((it) => !it.tags.length).slice(0, 12);
+    if (todo.length) {
+      try {
+        const known = nodes.map((n) => n.name).slice(0, 60).join('、');
+        const prompt = '下面是学生提出的一批问题。请给每条标注涉及的学科知识点。\n' +
+          (known ? '已有知识点（优先从里面选）：' + known + '\n' : '') +
+          '只输出 JSON，不要解释、不要代码块：{"items":[{"i":1,"tags":["知识点1"],"flag":"mistake|normal"}]}\n' +
+          '要求：每题最多 2 个标签，每个标签不超过 8 个字；flag=mistake 表示学生在问自己做错/没做懂的题。\n\n' +
+          todo.map((it, i) => (i + 1) + '. ' + it.q).join('\n');
+        const out = await llm.planStep({ messages: [{ role: 'user', content: prompt }], tools: [], mode: '通用', role: '老师' });
+        const m = String(out.content || '').match(/\{[\s\S]*\}/);
+        if (m) {
+          const parsed = JSON.parse(m[0]);
+          (Array.isArray(parsed.items) ? parsed.items : []).forEach((it) => {
+            const idx = Number(it && it.i) - 1;
+            const target = todo[idx];
+            if (!target) return;
+            const tags = (Array.isArray(it.tags) ? it.tags : [])
+              .map((t) => String(t || '').trim().slice(0, 12)).filter(Boolean).slice(0, 2);
+            if (tags.length) { target.tags = tags; taggedByAI++; }
+            if (String(it.flag || '') === 'mistake') target.flag = 'mistake';
+          });
+        }
+      } catch (e) {
+        console.error('[学情] AI 补标签失败：' + e.message);
+      }
+    }
+  }
+
+  /* ③ 落库 */
+  const ts = nowISO();
+  let tagged = 0;
+  for (const it of items) {
+    if (it.tags.length) tagged++;
+    ins.run(it.msgId, it.convId, it.phone, it.q, it.ans, JSON.stringify(it.tags), it.flag, it.at, ts);
+  }
+
+  /* ④ 落库后统计剩余 */
+  const pending = pendingQaCount(students);
+  console.log(`[学情] ${maskPhone(phone)} 归纳 ${items.length} 条提问（有知识点 ${tagged} 条，AI 补 ${taggedByAI} 条，老记录补 ${retagged} 条），剩余 ${pending} 条`);
+  return sendJSON(res, 200, {
+    ok: true, processed: items.length, tagged, aiTagged: taggedByAI, retagged, pending, done: pending === 0
+  });
+}
+
+/* 学情看板数据：提问热点 / 课堂难点 / 答疑记录（只给「问题 + 回答摘要 + 知识点」） */
+function apiAnalytics(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return sendJSON(res, 200, { ok: true, isTeacher: false, total: 0, recent: [] });
+  const me = db.prepare('SELECT phone, role, name FROM users WHERE phone = ?').get(phone);
+  const isTeacher = me && me.role === '老师';
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const classId = String(url.searchParams.get('classId') || '');
+  const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 30, 1), 365);
+  const since = new Date(Date.now() - days * 86400000).toISOString().replace('T', ' ').slice(0, 19);
+
+  if (!isTeacher) {
+    const mine = db.prepare('SELECT * FROM qa_log WHERE student_phone = ? ORDER BY asked_at DESC LIMIT 40').all(phone);
+    const inWin = mine.filter((q) => String(q.asked_at || '') >= since);
+    const tagCount = new Map();
+    inWin.forEach((q) => {
+      let tags = [];
+      try { tags = JSON.parse(q.tags || '[]'); } catch (e) { tags = []; }
+      tags.forEach((t) => tagCount.set(t, (tagCount.get(t) || 0) + 1));
+    });
+    const myTags = [...tagCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([tag, n]) => ({ tag, n }));
+    const classes = db.prepare(
+      `SELECT c.id, c.name, (SELECT name FROM users u WHERE u.phone = c.teacher_phone) teacher
+         FROM class_members m JOIN classes c ON c.id = m.class_id
+        WHERE m.student_phone = ? ORDER BY m.joined_at DESC`
+    ).all(phone);
+    return sendJSON(res, 200, {
+      ok: true, isTeacher: false, days, total: inWin.length, tags: myTags, classes,
+      pending: pendingQaCount([phone]),
+      recent: inWin.slice(0, 15).map((q) => {
+        let tags = [];
+        try { tags = JSON.parse(q.tags || '[]'); } catch (e) { tags = []; }
+        return { id: q.id, q: q.question, a: q.answer, tags, flag: q.flag || '', at: q.asked_at };
+      })
+    });
+  }
+
+  const classes = db.prepare(
+    `SELECT c.id, c.name, c.code, c.created_at,
+            (SELECT COUNT(*) FROM class_members m WHERE m.class_id = c.id) AS members
+       FROM classes c WHERE c.teacher_phone = ? ORDER BY c.created_at DESC`
+  ).all(phone);
+  const useClassId = classId && classes.some((c) => c.id === classId) ? classId : (classes[0] ? classes[0].id : '');
+  const students = classStudents(phone, useClassId);
+  const empty = {
+    ok: true, isTeacher: true, days, classes, classId: useClassId,
+    students: students.length, total: 0, askedStudents: 0, tagged: 0, mistakes: 0, pending: 0,
+    hot: [], hard: [], recent: []
+  };
+  if (!students.length) return sendJSON(res, 200, empty);
+
+  const marks = students.map(() => '?').join(',');
+  const nameOf = new Map(
+    db.prepare(`SELECT phone, name FROM users WHERE phone IN (${marks})`).all(...students).map((u) => [u.phone, u.name])
+  );
+  const rows = db.prepare(
+    `SELECT * FROM qa_log WHERE student_phone IN (${marks}) AND asked_at >= ? ORDER BY asked_at DESC`
+  ).all(...students, since);
+
+  const tagMap = new Map();
+  const askedSet = new Set();
+  let tagged = 0, mistakes = 0;
+  const recent = [];
+  for (const q of rows) {
+    let tags = [];
+    try { tags = JSON.parse(q.tags || '[]'); } catch (e) { tags = []; }
+    if (tags.length) tagged++;
+    if (q.flag === 'mistake') mistakes++;
+    askedSet.add(q.student_phone);
+    tags.forEach((t) => {
+      const cur = tagMap.get(t) || { tag: t, n: 0, students: new Set(), mistakes: 0, last: '', sample: '' };
+      cur.n++;
+      cur.students.add(q.student_phone);
+      if (q.flag === 'mistake') cur.mistakes++;
+      if (!cur.last || q.asked_at > cur.last) cur.last = q.asked_at;
+      if (!cur.sample || (q.flag === 'mistake' && cur.sampleFlag !== 'mistake')) {
+        cur.sample = q.question;
+        cur.sampleFlag = q.flag || '';
+      }
+      tagMap.set(t, cur);
+    });
+    if (recent.length < 20) {
+      recent.push({
+        id: q.id,
+        name: nameOf.get(q.student_phone) || '学生',
+        q: q.question,
+        a: q.answer,
+        tags,
+        flag: q.flag || '',
+        at: q.asked_at
+      });
+    }
+  }
+
+  const flat = [...tagMap.values()].map((t) => ({
+    tag: t.tag, n: t.n, students: t.students.size, mistakes: t.mistakes, last: t.last, sample: t.sample
+  }));
+  const hot = flat.slice().sort((a, b) => b.n - a.n).slice(0, 8);
+  const hard = flat
+    .filter((t) => t.n >= 2 || t.mistakes > 0)
+    .sort((a, b) => (b.mistakes * 2 + b.students) - (a.mistakes * 2 + a.students) || b.n - a.n)
+    .slice(0, 3)
+    .map((t) => ({
+      tag: t.tag, n: t.n, students: t.students, mistakes: t.mistakes, sample: t.sample, last: t.last,
+      hint: t.students >= 2 && t.mistakes > 0 ? '多人没做懂'
+        : t.students >= 2 ? '多人同问'
+        : t.mistakes >= 2 ? '反复做错'
+        : t.mistakes > 0 ? '有错题信号'
+        : '反复追问'
+    }));
+
+  return sendJSON(res, 200, {
+    ok: true, isTeacher: true, days,
+    classes, classId: useClassId, students: students.length,
+    total: rows.length, askedStudents: askedSet.size, tagged, mistakes,
+    pending: pendingQaCount(students),
+    hot, hard, recent
+  });
+}
+
 /* 重命名会话（教案 / PPT / 导图等生成会话用它写一个人类可读的标题） */
 async function apiRenameConversation(req, res) {
   const body = await readJSON(req);
@@ -1373,6 +1702,8 @@ async function apiGetPpt(req, res) {
   'GET /api/classes': apiClasses,
   'POST /api/classes': apiClasses,
   'POST /api/classes/join': apiJoinClass,
+  'GET /api/analytics': apiAnalytics,
+  'POST /api/analytics/build': apiAnalyticsBuild,
   'POST /api/ppt': apiMakePpt,
   'GET /api/ppt': apiGetPpt
 };
