@@ -4205,19 +4205,11 @@
         ];
         var list = modes.map(function (m) {
           var on = m[0] === cur;
-          return '<div class="pn-row" data-act="mode" data-mode="' + m[0] + '">' +
+          return '<div class="pn-row" data-act="mode" data-mode="' + m[0] + '">' + ic(m[2]) +
             '<span class="r-tx"><b>' + m[0] + (m[0] === '专家' ? '模式' : '') + '</b><span>' + m[1] + '</span></span>' +
             (on ? '<span class="tag now">使用中</span>' : '<span class="tag">切换</span>') + '</div>';
         }).join('');
-        var bots = [
-          ['课件大师', '把一节课变成完整 PPT 大纲', '生成一份《背影》的课件大纲，含每页标题与要点'],
-          ['学情分析师', '从成绩表看班级分层', '分析这份月考成绩，指出薄弱知识点并给分层教学建议'],
-          ['命题助手', '按考点快速出卷', '按期中考点范围出一份 45 分钟的小测卷，附答案']
-        ].map(function (b) {
-          return '<div class="pn-row" data-act="fill">' +
-            '<span class="r-tx"><b>' + b[0] + '</b><span>' + b[1] + '</span></span><span class="tag">使用</span></div>';
-        }).join('');
-        return '<p class="pn-label">推理模式</p>' + list + '<p class="pn-label">智能体</p>' + bots;
+        return '<p class="pn-label">推理模式</p>' + list;
       }
     },
 
