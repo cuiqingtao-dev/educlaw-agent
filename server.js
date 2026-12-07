@@ -431,13 +431,11 @@ async function apiRegister(req, res) {
   const codeCheck = consumeCode(phone, 'register', code);
   if (!codeCheck.ok) return fail(res, 400, codeCheck.code, codeCheck.error, codeCheck.field);
 
-  /* 老师 / 学生 的专属字段各自校验 */
+  /* 老师不再填写任教学科 / 任教年级；学生仍需要年级与班级 */
   let subject = null, grade = null, className = null, studentNo = null;
   if (role === '老师') {
-    subject = str(body.subject).trim();
-    grade = str(body.grade).trim();
-    if (!SUBJECTS.includes(subject)) return fail(res, 400, 'BAD_SUBJECT', '请选择任教学科', 'subject');
-    if (!GRADES.includes(grade)) return fail(res, 400, 'BAD_GRADE', '请选择任教年级', 'grade');
+    subject = null;
+    grade = null;
   } else {
     grade = str(body.grade).trim();
     className = str(body.className).trim();

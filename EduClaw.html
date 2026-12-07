@@ -1526,49 +1526,6 @@
         <span class="err" id="regCodeErr"></span>
       </div>
 
-      <!-- 老师专属字段 -->
-      <div class="role-fields" data-role-fields="老师">
-        <div class="grid-2">
-          <div class="field">
-            <label class="f-label" for="tSubject">任教学科</label>
-            <div class="input-wrap select-wrap">
-              <select id="tSubject" class="empty">
-                <option value="" selected>请选择学科</option>
-                <option>语文</option><option>数学</option><option>英语</option>
-                <option>物理</option><option>化学</option><option>生物</option>
-                <option>历史</option><option>地理</option><option>政治</option>
-                <option>信息技术</option><option>体育</option><option>音乐</option>
-                <option>美术</option><option>其他</option>
-              </select>
-              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-            </div>
-            <span class="err" id="tSubjectErr"></span>
-          </div>
-          <div class="field">
-            <label class="f-label" for="tGrade">任教年级</label>
-            <div class="input-wrap select-wrap">
-              <select id="tGrade" class="empty">
-                <option value="" selected>请选择年级</option>
-                <optgroup label="小学">
-                  <option>一年级</option><option>二年级</option><option>三年级</option>
-                  <option>四年级</option><option>五年级</option><option>六年级</option>
-                </optgroup>
-                <optgroup label="初中">
-                  <option>初一</option><option>初二</option><option>初三</option>
-                </optgroup>
-                <optgroup label="高中">
-                  <option>高一</option><option>高二</option><option>高三</option>
-                </optgroup>
-                <optgroup label="大学">
-                  <option>大一</option><option>大二</option><option>大三</option><option>大四</option>
-                </optgroup>
-              </select>
-              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-            </div>
-            <span class="err" id="tGradeErr"></span>
-          </div>
-        </div>
-      </div>
 
       <!-- 学生专属字段 -->
       <div class="role-fields" data-role-fields="学生" hidden>
@@ -2239,12 +2196,11 @@
       var check = consumeCode(codes, rPhone, 'register', codeInput);
       if (!check.ok) return bad(400, check.code, check.error, check.field);
 
-      var subject = null, grade = str(body.grade).trim(), className = null, studentNo = null;
+      var subject = null, grade = null, className = null, studentNo = null;
       if (role === '老师') {
-        subject = str(body.subject).trim();
-        if (SUBJECTS.indexOf(subject) < 0) return bad(400, 'BAD_SUBJECT', '请选择任教学科', 'subject');
-        if (GRADES.indexOf(grade) < 0) return bad(400, 'BAD_GRADE', '请选择任教年级', 'grade');
+        /* 老师不再填任教学科 / 任教年级 */
       } else {
+        grade = str(body.grade).trim();
         className = str(body.className).trim();
         studentNo = str(body.studentNo).trim() || null;
         if (GRADES.indexOf(grade) < 0) return bad(400, 'BAD_GRADE', '请选择所在年级', 'grade');
@@ -2849,7 +2805,7 @@
     return false;
   }
   function clearErrors() {
-    ['regNameErr', 'regSchoolErr', 'regPhoneErr', 'regCodeErr', 'tSubjectErr', 'tGradeErr',
+    ['regNameErr', 'regSchoolErr', 'regPhoneErr', 'regCodeErr',
      'sGradeErr', 'sClassErr', 'sNoErr', 'regPwdErr', 'regPwd2Err', 'regFormErr']
       .forEach(function (id) { setErr(id, ''); });
     [].forEach.call(document.querySelectorAll('#registerView .input-wrap'), function (w) {
@@ -3018,10 +2974,8 @@
     if (Date.now() > state.expiresAt)
       return failAt('regCodeErr', '验证码已过期（有效期 5 分钟），请重新获取', $('regCode'));
 
-    if (state.role === '老师') {
-      if (!$('tSubject').value) return failAt('tSubjectErr', '请选择任教学科', $('tSubject'));
-      if (!$('tGrade').value) return failAt('tGradeErr', '请选择任教年级', $('tGrade'));
-    } else {
+    /* 老师不再填任教学科 / 任教年级，只有学生需要填年级与班级 */
+    if (state.role !== '老师') {
       if (!$('sGrade').value) return failAt('sGradeErr', '请选择所在年级', $('sGrade'));
       if ($('sClass').value.trim().length < 1)
         return failAt('sClassErr', '请填写班级，如「3 班」', $('sClass'));
@@ -3070,8 +3024,7 @@
       password: pwd.value
     };
     if (role === '老师') {
-      payload.subject = $('tSubject').value;
-      payload.grade = $('tGrade').value;
+      /* 老师不再填任教学科 / 任教年级 */
     } else {
       payload.grade = $('sGrade').value;
       payload.className = $('sClass').value.trim();
@@ -3089,7 +3042,7 @@
         var d = r.data || {};
         var map = {
           name: 'regName', school: 'regSchool', phone: 'regPhone', code: 'regCode',
-          subject: 'tSubject', grade: role === '老师' ? 'tGrade' : 'sGrade',
+          grade: 'sGrade',
           className: 'sClass', studentNo: 'sNo', password: 'regPwd'
         };
         var fid = map[d.field];
@@ -4124,7 +4077,7 @@
         var role = (u && u.role) || '老师';
         var isT = role !== '学生';
         var who = (u && u.name) || '';
-        var meta = u ? [u.subject, u.grade, u.className].filter(function (x) { return !!x; }).join(' · ') : '';
+        var meta = u ? [u.className].filter(function (x) { return !!x; }).join(' · ') : '';
         var hero = '<div class="pn-hero' + (isT ? '' : ' s') + '">' +
             '<span class="ph-av">' + (who ? who.slice(-2) : (isT ? '师' : '生')) + '</span>' +
             '<span class="ph-tx"><b>' + (isT ? '老师专属工作台' : '学生专属学习台') + '</b>' +
@@ -4437,8 +4390,6 @@
           '<div class="kpi" style="padding:12px">' +
             '<div class="kv"><span>手机号</span><b>' + (u ? u.phone : '—') + '</b></div>' +
             '<div class="kv"><span>身份</span><b>' + (u ? u.role : '—') + '</b></div>' +
-            '<div class="kv"><span>' + (u && u.role === '老师' ? '任教' : '年级') + '</span><b>' +
-              (u ? ((u.subject ? u.subject + ' · ' : '') + (u.grade || '') + (u.className ? ' · ' + u.className : '')) : '—') + '</b></div>' +
             '<div class="kv"><span>最近登录</span><b>' + (u && u.lastLoginAt ? u.lastLoginAt : '本次') + '</b></div>' +
           '</div>' +
           '<div class="pn-actions"><button class="pn-btn" data-act="open-settings">设置</button>' +
@@ -5005,20 +4956,18 @@
     var u = curUser();
     return String((u && u.grade) || '').trim();
   }
+  /* 年级下拉：默认取账号里的年级（学生才有），但界面上不再显示「注册时填的」这类字样 */
   function gradeOptions(cur) {
     var list = GRADES.slice();
     var mine = myGrade();
-    if (mine && list.indexOf(mine) < 0) list.unshift(mine);   /* 注册里的写法不在列表里也照样会出现 */
+    if (mine && list.indexOf(mine) < 0) list.unshift(mine);
     var pick = cur || mine || '初二';
     return list.map(function (v) {
-      var isMine = mine && v === mine;
-      return '<option value="' + esc(v) + '"' + (v === pick ? ' selected' : '') + '>' +
-        esc(v) + (isMine ? '（注册时填的）' : '') + '</option>';
+      return '<option value="' + esc(v) + '"' + (v === pick ? ' selected' : '') + '>' + esc(v) + '</option>';
     }).join('');
   }
   function gradeLabel() {
-    var mine = myGrade();
-    return '年级' + (mine ? '（注册：' + esc(mine) + '）' : '');
+    return '年级';
   }
 
   function opts(list, cur) {
