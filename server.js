@@ -1037,6 +1037,21 @@ async function apiDeleteFile(req, res) {
   return sendJSON(res, 200, { ok: true, id });
 }
 
+/* 重命名会话（教案 / PPT / 导图等生成会话用它写一个人类可读的标题） */
+async function apiRenameConversation(req, res) {
+  const body = await readJSON(req);
+  const id = String(body.id || '').trim();
+  const title = String(body.title || '').trim().slice(0, 60);
+  if (!id) return fail(res, 400, 'BAD_ID', '缺少会话 id');
+  if (!title) return fail(res, 400, 'BAD_TITLE', '标题不能为空');
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '登录状态已失效，请重新登录');
+  const row = db.prepare('SELECT id FROM conversations WHERE id = ? AND user_phone = ?').get(id, phone);
+  if (!row) return fail(res, 404, 'NOT_FOUND', '会话不存在');
+  db.prepare('UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?').run(title, nowISO(), id);
+  return sendJSON(res, 200, { ok: true, id, title });
+}
+
 /* ============================== PPT 生成 / 下载 ============================== */
 const PPT_DIR = path.join(DATA_DIR, 'ppt');
 try { fs.mkdirSync(PPT_DIR, { recursive: true }); } catch (e) {}
@@ -1116,6 +1131,7 @@ async function apiGetPpt(req, res) {
   'GET /api/conversations': apiConversations,
   'DELETE /api/conversations': apiDeleteConversation,
   'POST /api/conversation/append': apiAppendMessages,
+  'POST /api/conversation/title': apiRenameConversation,
   'POST /api/files': apiUploadFile,
   'GET /api/files': apiFiles,
   'DELETE /api/files': apiDeleteFile,

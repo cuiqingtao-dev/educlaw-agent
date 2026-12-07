@@ -1326,13 +1326,17 @@
   .tp-item:hover{background:rgba(139,115,201,.09)}
   .tp-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;background:transparent;
     border:0;padding:7px 8px;border-radius:10px;font-family:inherit;cursor:pointer}
+  .tp-line{display:flex;align-items:center;gap:0;width:100%;min-width:0}
+  .tp-open .tp-t{display:block;flex:1;min-width:0}
   .tp-t{font-size:12px;color:#3a3444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tp-s{font-size:10px;color:#a89fb0}
   .tp-del{flex:0 0 auto;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:#c3bccb;
     cursor:pointer;display:grid;place-items:center;opacity:.5;transition:.15s ease}
   .tp-del svg{width:13px;height:13px}
   .tp-item:hover .tp-del,.tp-del:focus{opacity:1}
-  .tp-del:hover{background:rgba(200,90,110,.12);color:#c05a6b}
+  .tp-kind{flex:0 0 auto;font-size:9.5px;letter-spacing:.3px;padding:1px 6px;border-radius:20px;
+    background:rgba(139,115,201,.14);color:#6f58b0;margin-right:6px}
+  html[data-theme="dark"] .tp-kind{background:rgba(160,138,206,.22);color:#c9b6f5}  .tp-del:hover{background:rgba(200,90,110,.12);color:#c05a6b}
   .tp-empty{font-size:11.5px;color:#a89fb0;text-align:center;padding:16px 10px;line-height:1.75}
   .tp-item.confirming{background:rgba(200,90,110,.07)}
   .tp-cf{flex:1;font-size:11.5px;color:#8d5563;padding:7px 9px}
@@ -3747,6 +3751,16 @@
     taskPanel.style.maxHeight = Math.max(220, window.innerHeight - top - 18) + 'px';
   }
 
+  /* 生成类会话（feat_lesson_手机号 等）在历史里加个小标签 */
+  function featKind(id) {
+    var s = String(id || '');
+    if (s.indexOf('feat_lesson') === 0) return { key: 'lesson', label: '教案' };
+    if (s.indexOf('feat_mindmap') === 0) return { key: 'mindmap', label: '导图' };
+    if (s.indexOf('feat_exercise') === 0) return { key: 'exercise', label: '练习' };
+    if (s.indexOf('feat_ppt') === 0) return { key: 'ppt', label: 'PPT' };
+    return null;
+  }
+
   function fillTaskList() {
     var list = taskPanel && taskPanel.querySelector('[data-tp="list"]');
     if (!list) return;
@@ -3759,8 +3773,7 @@
       var list2 = taskPanel.querySelector('[data-tp="list"]');
       if (!list2) return;
       var items = ((r.ok && r.data.items) || []).filter(function (it) {
-        /* feat_ 开头是「教案/导图」等生成功能的内部会话，不属于聊天任务，不列进历史 */
-        return it && it.id && String(it.id).indexOf('feat_') !== 0;
+        return it && it.id && String(it.title || '').trim();
       });
       if (!items.length) {
         list2.innerHTML = '<div class="tp-empty">还没有历史任务<br>问一个问题就会自动记下来</div>';
@@ -3768,9 +3781,13 @@
       }
       list2.innerHTML = items.map(function (it) {
         var id = esc(it.id);
+        var kind = featKind(it.id);
         return '<div class="tp-item">' +
-          '<button class="tp-open" data-tp="open" data-conv="' + id + '">' +
-            '<span class="tp-t">' + esc(String(it.title || '未命名任务').slice(0, 46)) + '</span>' +
+          '<button class="tp-open" data-tp="open" data-conv="' + id + '" data-feat="' + (kind ? kind.key : '') + '">' +
+            '<span class="tp-line">' +
+              (kind ? '<span class="tp-kind">' + kind.label + '</span>' : '') +
+              '<span class="tp-t">' + esc(String(it.title || '未命名任务').slice(0, 46)) + '</span>' +
+            '</span>' +
             '<span class="tp-s">' + (it.msg_count ? Number(it.msg_count) + ' 条 · ' : '') + esc(relTimeStr(it.updated_at)) + '</span>' +
           '</button>' +
           '<button class="tp-del" data-tp="del" data-conv="' + id + '" title="删除这条历史" aria-label="删除">' +
@@ -3932,6 +3949,7 @@
   window.__ecAsk = ask;
   window.__ecNewChat = newChat;
   window.__ecTaskPanel = { open: openTaskPanel, close: closeMenu, refresh: fillTaskList };
+  window.__ecOpenConv = function (id) { return loadConversation(id); };
   window.__ecRestore = function () { return restoreLast(true); };
   window.__ecRecent = refreshRecent;
   window.__ecChatStatus = refreshStatus;
@@ -4032,9 +4050,19 @@
     railDot.style.display = n > 0 ? '' : 'none';
     railDot.title = n > 0 ? (n + ' 条未读通知') : '暂无未读通知';
   }
-  function addNotice(title, sub) {
+  /* action（可选）：{ convId, feature, topic, url } —— 点这条通知时可以直接跳回当时的对话/成果 */
+  function addNotice(title, sub, action) {
     var list = noticesList();
-    list.unshift({ t: String(title || ''), s: String(sub || ''), ts: Date.now(), read: false });
+    var item = { t: String(title || ''), s: String(sub || ''), ts: Date.now(), read: false };
+    if (action && (action.convId || action.url)) {
+      item.a = {
+        convId: action.convId ? String(action.convId) : '',
+        feature: action.feature ? String(action.feature) : '',
+        topic: action.topic ? String(action.topic) : '',
+        url: action.url ? String(action.url) : ''
+      };
+    }
+    list.unshift(item);
     lsSet('notice', list.slice(0, 40));
     paintRailDot();
     if (currentKey === 'notices') { try { openPanel('notices'); } catch (e) {} }
@@ -4245,9 +4273,16 @@
           return emptyBox('bell', '还没有通知', '登录、生成教案或导图、智学助教作答之后，这里会出现对应的提醒。');
         }
         return '<p class="pn-label">通知中心 · ' + list.length + ' 条</p>' + list.map(function (n) {
-          return '<div class="pn-row" data-act="notice" data-ts="' + Number(n.ts || 0) + '">' +
+          var a = n.a || null;
+          var tag = '';
+          if (a) {
+            if (a.url) tag = '<span class="tag now">下载</span>';
+            else if (a.convId) tag = '<span class="tag now">查看</span>';
+          }
+          return '<div class="pn-row' + (a ? '' : ' static') + '" data-act="notice" data-ts="' + Number(n.ts || 0) + '">' +
             (n.read ? '<span class="pn-dot" style="background:#e9e5ee"></span>' : '<span class="pn-dot"></span>') +
-            '<span class="r-tx"><b>' + esc2(n.t) + '</b><span>' + esc2(n.s) + ' · ' + relTime(n.ts) + '</span></span></div>';
+            '<span class="r-tx"><b>' + esc2(n.t) + '</b><span>' + esc2(n.s) + ' · ' + relTime(n.ts) + '</span></span>' +
+            tag + '</div>';
         }).join('') +
           '<div class="pn-actions"><button class="pn-btn" data-act="readall">全部标为已读</button>' +
           '<button class="pn-btn danger" data-act="notice-clear">清空</button></div>';
@@ -4684,11 +4719,28 @@
       openPanel('notices');
       say('通知已清空'); return;
     }
-    if (act === 'notice') {      var nts = Number(el.getAttribute('data-ts'));
+    if (act === 'notice') {
+      var nts = Number(el.getAttribute('data-ts'));
       var nl2 = noticesList();
-      nl2.forEach(function (n) { if (Number(n.ts) === nts) n.read = true; });
+      var target = null;
+      nl2.forEach(function (n) {
+        if (Number(n.ts) === nts) { n.read = true; target = n.a || null; }
+      });
       lsSet('notice', nl2);
       paintRailDot();
+      /* 有跳转目标：直接打开当时那次对话/成果 */
+      if (target && target.url) {
+        closePanel();
+        window.open(target.url, '_blank');
+        say('正在下载当时生成的 PPT');
+        return;
+      }
+      if (target && target.convId) {
+        closePanel();
+        if (typeof window.__ecOpenConv === 'function') window.__ecOpenConv(target.convId);
+        say('已回到那次「' + (target.topic || '生成') + '」');
+        return;
+      }
       openPanel('notices');
       return;
     }
@@ -5188,6 +5240,24 @@
           card.innerHTML = '<b>PPTX 已生成 · ' + r.data.pages + ' 页 · ' + Math.round((r.data.bytes || 0) / 1024) + ' KB</b>' +
             '<a class="fx-dl-btn" href="' + esc(r.data.url) + '" download="' + esc(r.data.name || '课件.pptx') + '">下载 .pptx</a>';
           say('PPT 已生成，点「下载 .pptx」保存');
+          /* 通知里带上这次对话 + 下载地址，点通知就能回来看/下载 */
+          var pptConv = convId('ppt');
+          if (typeof window.__ecNotice === 'function') {
+            try {
+              window.__ecNotice('PPT 已生成', deckTitle + ' · ' + r.data.pages + ' 页',
+                { convId: pptConv, feature: 'ppt', topic: deckTitle, url: r.data.url });
+            } catch (e) {}
+          }
+          if (typeof window.__ecDone === 'function') {
+            try { window.__ecDone('PPT', deckTitle); } catch (e) {}
+          }
+          if (window.EC && typeof window.EC.post === 'function' && window.EC.token) {
+            try {
+              window.EC.post('/conversation/title', { id: pptConv, title: 'PPT · ' + deckTitle }).then(function (x) {
+                if (x && x.ok && taskPanel) fillTaskList();
+              }, function () {});
+            } catch (e) {}
+          }
         }, function () {
           card.className = 'fx-dl bad';
           card.innerHTML = '<b>打包失败</b><span>网络异常，稍后重新生成</span>';
@@ -5437,12 +5507,27 @@
     if (typeof window.__refreshStats === 'function') { try { window.__refreshStats(); } catch (e) {} }
     if (typeof window.__ecDone === 'function') {
       var doneKind = active.feat.kind === 'tree' ? '思维导图'
-        : (active.feat.convKey === 'exercise' ? '配套练习' : '教案');
+        : (active.feat.convKey === 'exercise' ? '配套练习' : (active.feat.convKey === 'ppt' ? 'PPT' : '教案'));
       try { window.__ecDone(doneKind, active.topic || raw.slice(0, 16)); } catch (e) {}
     }
-    if (typeof window.__ecNotice === 'function') {
+    /* 通知带上「跳转目标」：点通知能回到这次生成的对话与成果 */
+    var convKey = active.feat.convKey || (active.feat.kind === 'tree' ? 'mindmap' : 'lesson');
+    var thisConv = convId(convKey);
+    var niceTitle = doneKind + (active.topic ? ' · ' + active.topic : '');
+    if (typeof window.__ecNotice === 'function' && convKey !== 'ppt') {
+      /* PPT 的通知在 postProcess 里发（要等打包完才有下载链接） */
       try {
-        window.__ecNotice(active.feat.title + ' 已生成', (active.topic || '') + ' · ' + raw.length + ' 字');
+        window.__ecNotice(doneKind + '已生成',
+          (active.topic || '') + ' · ' + raw.length + ' 字',
+          { convId: thisConv, feature: convKey, topic: active.topic || doneKind });
+      } catch (e) {}
+    }
+    /* 把这段生成会话的标题改成人看得懂的名字（历史列表里显示的就是它） */
+    if (window.EC && typeof window.EC.post === 'function' && window.EC.token) {
+      try {
+        window.EC.post('/conversation/title', { id: thisConv, title: niceTitle }).then(function (r) {
+          if (r && r.ok && taskPanel) fillTaskList();
+        }, function () {});
       } catch (e) {}
     }
   }
