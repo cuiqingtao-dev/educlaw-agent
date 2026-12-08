@@ -3932,6 +3932,11 @@
     task.value = '';
     if (window.__ecSyncComposer) window.__ecSyncComposer();
     if (titleEl.textContent === '新会话') titleEl.textContent = text.slice(0, 24);
+
+    /* 直接在聊天框输入功能名 / 工具名 → 调对应工具，输出与专属页面一致 */
+    var hitIntent = detectIntent(text);
+    if (hitIntent) { runIntent(hitIntent, text); return; }
+
     streamAnswer();
   }
 
@@ -4206,6 +4211,8 @@
   });
 
   scroll.addEventListener('click', function (e) {
+    var pptBtn = e.target.closest('[data-chatppt]');
+    if (pptBtn) { packChatPpt(pptBtn.closest('.md') || pptBtn.closest('.msg')); return; }
     var btn = e.target.closest('[data-tool]');
     if (!btn) return;
     var msg = btn.closest('.msg');
@@ -4219,6 +4226,209 @@
       regenerate();
     }
   });
+
+  /* ================= 主对话意图路由（输入功能名/工具名 → 直接调对应工具，输出与专属页面一致） ================= */
+  var INTENT_RULES = [
+    { k: 'feat', id: 'lesson', re: /(教案|教学设计|备课)/ },
+    { k: 'feat', id: 'ppt', re: /(ppt|课件|幻灯片|演示文稿)/i },
+    { k: 'feat', id: 'mindmap', re: /(思维导图|导图|脑图|mindmap)/i },
+    { k: 'zx', id: 'quiz', label: '随堂自测', pk: 'topic', re: /(随堂自测|自测|小测|出题|考考我)/ },
+    { k: 'zx', id: 'prereq', label: '前置知识检测', pk: 'chapter', re: /(前置知识|前置检测|先修检测)/ },
+    { k: 'zx', id: 'preview_card', label: '课前预习卡', pk: 'chapter', re: /(预习卡|预习卡片)/ },
+    { k: 'zx', id: 'compare', label: '概念对比', pk: 'concepts', re: /(概念对比|对比一下|比较一下|对比表)/ },
+    { k: 'zx', id: 'steps', label: '算法步骤', pk: 'algorithm', re: /(算法步骤|步骤讲解|伪代码)/ },
+    { k: 'zx', id: 'wrong', label: '错题精讲', pk: 'question', re: /(错题精讲|错题讲解|错因分析)/ },
+    { k: 'zx', id: 'mnemonic', label: '知识速记', pk: 'topic', re: /(知识速记|速记|口诀)/ },
+    { k: 'zx', id: 'plan', label: '复习计划', pk: 'topics', re: /(复习计划|学习计划)/ },
+    { k: 'zx', id: 'path', label: '学习路径', pk: 'topic', re: /(学习路径|预习路径)/ },
+    { k: 'zx', id: 'coach', label: '作业辅导', pk: 'question', re: /(作业辅导|作业提示|辅导作业)/ },
+    { k: 'zx', id: 'focus', label: '考前速览', pk: 'topic', re: /(考前速览|考前重点|必考点)/ },
+    { k: 'zx', id: 'keypoints', label: '重难点提炼', pk: 'topic', re: /(重难点|重点难点|提炼重点)/ },
+    { k: 'zx', id: 'hot', label: '提问热点', re: /(提问热点|热门问题|热点问题)/ },
+    { k: 'zx', id: 'qarecords', label: '答疑记录', re: /(答疑记录|答疑查询)/ },
+    { k: 'zx', id: 'tstats', label: '学习统计', re: /(学习统计|教学统计)/ },
+    { k: 'zx', id: 'materials', label: '后端资料库', re: /(资料库|教材库|后端资料)/ },
+    { k: 'zx', id: 'stagetasks', label: '后端三段式', re: /(后端三段式|阶段任务)/ },
+    { k: 'zx', id: 'reportgen', label: '学情报告', re: /(班级学情|学情报告|班级报告)/ }
+  ];
+
+  function curRole() {
+    var u = (typeof window.__ecUser === 'function') ? window.__ecUser() : null;
+    return (u && u.role) || '老师';
+  }
+
+  /* 从「帮我生成光合作用的教案」里抠出主题 */
+  function pickParam(text, re, pk) {
+    var rest = String(text).replace(re, ' ');
+    rest = rest.replace(/(帮我|给我|请|麻烦|直接|能不能|可以|一下|生成|做一个|做一份|做个|来一份|来一个|来个|写一份|写一个|画一个|画一份|整理|出一份|出一下|一份|一个)/g, ' ');
+    rest = rest.replace(/^[\s:：,，。.!！?？的为是关于对于]+/, '').replace(/[\s:：,，。.!！?？的之和与及]+$/, '');
+    rest = rest.replace(/\s+/g, ' ').trim();
+    if (!rest) return {};
+    var o = {};
+    if (pk === 'concepts') {
+      o.concepts = rest.split(/[和与及]|vs|VS|、|,|，|对比|比较/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 4);
+    } else if (pk === 'topics') {
+      o.topics = rest.split(/[、,，和及]/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 8);
+    } else if (pk) {
+      o[pk] = rest.slice(0, 60);
+    }
+    return o;
+  }
+
+  function detectIntent(text) {
+    var t = String(text || '').trim();
+    if (!t || t.length > 80) return null;      /* 太长的当普通提问 */
+    var role = curRole();
+    for (var i = 0; i < INTENT_RULES.length; i++) {
+      var r = INTENT_RULES[i];
+      if (!r.re.test(t)) continue;
+      /* 「学情报告」：老师走班级报告，学生走个人学情 */
+      if (r.id === 'reportgen' && role !== '老师') return { k: 'zx', id: 'sreport', label: '我的学情', params: {} };
+      if (r.id === 'sreport' && role === '老师') continue;
+      if (r.k === 'feat') {
+        var u = (typeof window.__ecUser === 'function') ? window.__ecUser() : null;
+        var topic = pickParam(t, r.re, 'topic').topic || '';
+        var grade = (u && u.grade) || '初中';
+        var subject = (u && u.subject) || '';
+        if (r.id === 'lesson') {
+          return { k: 'feat', id: 'lesson', label: '生成教案', params: { topic: topic, grade: grade, subject: subject, periods: '1 课时', type: '新授课', note: '' } };
+        }
+        if (r.id === 'ppt') {
+          return { k: 'feat', id: 'ppt', label: '生成 PPT', params: { topic: topic, grade: grade, subject: subject, pages: '8 页', theme: 'default' } };
+        }
+        return { k: 'feat', id: 'mindmap', label: '生成思维导图', params: { topic: topic, grade: grade, subject: subject || '生物', branches: '4 个', levels: '3 层' } };
+      }
+      return { k: 'zx', id: r.id, label: r.label, params: pickParam(t, r.re, r.pk) };
+    }
+    return null;
+  }
+  window.__ecIntent = detectIntent;
+
+  /* 一次性把 SSE 收完（生成类结果不做逐字动画，稳定优先） */
+  function streamOnce(prompt, mode, role) {
+    var endpoint = ((window.EC && window.EC.base) || window.EC_API_BASE || '') + '/api/chat';
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({
+        conversationId: '',
+        messages: [{ role: 'user', content: prompt }],
+        mode: mode || '通用',
+        role: role || '老师'
+      })
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (d) {
+          throw new Error((d && d.error) || ('HTTP ' + res.status));
+        });
+      }
+      return res.text();
+    }).then(function (txt) {
+      var out = '';
+      String(txt || '').split('\n').forEach(function (line) {
+        var s = line.trim();
+        if (s.indexOf('data:') !== 0) return;
+        var d = s.slice(5).trim();
+        if (!d || d === '[DONE]') return;
+        try { var o = JSON.parse(d); if (o && o.delta) out += o.delta; } catch (e) {}
+      });
+      return out;
+    });
+  }
+
+  /* 教案 / PPT / 导图：和工作台同一套 prompt、同一个模型、同一个 Markdown 渲染 */
+  function runFeatureIntent(hit, target) {
+    var feat = window.__ecFeature;
+    if (!feat || typeof feat.promptFor !== 'function') return Promise.reject(new Error('功能模块还没加载好'));
+    var meta = feat.meta(hit.id) || {};
+    var t0 = Date.now();
+    target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在生成「' + esc(meta.title || hit.label) + '」…<em>0s</em></p>';
+    var tick = setInterval(function () {
+      var em = target.mdEl.querySelector('em');
+      if (em) em.textContent = Math.round((Date.now() - t0) / 1000) + 's';
+    }, 400);
+    return feat.promptFor(hit.id, hit.params).then(function (prompt) {
+      return streamOnce(prompt, meta.mode || '通用', meta.role || curRole());
+    }).then(function (out) {
+      clearInterval(tick);
+      if (!out || !out.trim()) throw new Error('这次没生成出内容，再试一次');
+      if (meta.kind === 'tree' && window.__ecMind && window.__ecMind.fromOutline && window.__ecMind.render) {
+        var tree = null;
+        try { tree = window.__ecMind.fromOutline(out); } catch (e) { tree = null; }
+        if (tree) {
+          target.mdEl.innerHTML = '<div class="zx-mm">' + window.__ecMind.render(tree) + '</div>' +
+            '<details class="zx-src"><summary>查看大纲文本（可复制到 XMind）</summary><pre>' + esc(out) + '</pre></details>';
+          target.el.dataset.content = out;
+          return out;
+        }
+      }
+      finishBot(target, out);
+      if (hit.id === 'ppt') {
+        target.mdEl.insertAdjacentHTML('beforeend',
+          '<div class="zx-actions"><button class="zx-btn primary" data-chatppt="1">打包成 .pptx 并下载</button>' +
+          '<span class="fx-tip">按上面的每页要点生成真正的 pptx</span></div>');
+        target.mdEl.__pptRaw = out;
+      }
+      return out;
+    }).catch(function (e) {
+      clearInterval(tick);
+      target.mdEl.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '生成失败') + '</p>';
+      throw e;
+    });
+  }
+
+  /* 聊天里点「打包成 pptx」 */
+  function packChatPpt(box) {
+    var raw = box.__pptRaw || box.innerText || '';
+    var slides = [];
+    var title = '';
+    String(raw).replace(/\r/g, '').split('\n').forEach(function (line) {
+      var s = line.trim();
+      if (!s) return;
+      if (/^# /.test(s) && !title) { title = s.slice(2).trim(); return; }
+      if (/^##+ /.test(s)) { slides.push({ title: s.replace(/^#+\s*/, '').trim(), points: [] }); return; }
+      if (/^[-*]\s+/.test(s) && slides.length) slides[slides.length - 1].points.push(s.replace(/^[-*]\s+/, '').trim());
+    });
+    if (!slides.length) { say('没解析出每页内容，再生成一次试试'); return; }
+    var btn = box.querySelector('[data-chatppt]');
+    if (btn) { btn.disabled = true; btn.textContent = '正在打包…'; }
+    window.EC.post('/ppt', { title: title || '课件', slides: slides, theme: 'default' }).then(function (r) {
+      if (!r || !r.ok) { say('打包失败：' + ((r && r.data && r.data.error) || '未知错误')); if (btn) { btn.disabled = false; btn.textContent = '重试打包'; } return; }
+      var url = ((window.EC && window.EC.base) || window.EC_API_BASE || '') + '/api/ppt?id=' + encodeURIComponent(r.data.id);
+      if (btn) btn.outerHTML = '<a class="zx-btn primary" href="' + url + '" target="_blank" rel="noopener" download>下载 PPTX（' + (r.data.pages || slides.length) + ' 页）</a>';
+      say('PPTX 好了，点按钮下载');
+    }, function () { say('打包失败，网络异常'); if (btn) { btn.disabled = false; btn.textContent = '重试打包'; } });
+  }
+
+  /* 把意图执行结果写进聊天（气泡样式与普通回答一致） */
+  function runIntent(hit, text) {
+    var target = addMsg('bot');
+    setStreaming(true);
+    var p;
+    if (hit.k === 'feat') {
+      p = runFeatureIntent(hit, target);
+    } else {
+      var zx = window.__ecZX;
+      if (!zx || typeof zx.renderToolInto !== 'function') {
+        setStreaming(false);
+        finishBot(target, '### 工具模块还没加载好\n刷新页面后再试一次。');
+        return;
+      }
+      target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在调用「' + esc(hit.label || hit.id) + '」…</p>';
+      p = zx.renderToolInto(target.mdEl, hit.id, hit.params);
+      if (typeof zx.bindToolActions === 'function') zx.bindToolActions(target.mdEl);
+    }
+    Promise.resolve(p).then(function () {
+      setStreaming(false);
+      if (!target.el.dataset.content) target.el.dataset.content = (target.mdEl.innerText || '').trim();
+      var plain = String(target.el.dataset.content || '').trim();
+      state.messages.push({ role: 'assistant', content: plain.slice(0, 4000) });
+      appendHistory(text, plain || ('（' + (hit.label || hit.id) + ' 结果见对话）'), 'chat-tool');
+      if (taskPanel) fillTaskList();
+    }, function () {
+      setStreaming(false);
+    });
+  }
 
   window.__ecAsk = ask;
   window.__ecNewChat = newChat;
@@ -6503,7 +6713,21 @@
   }
 
   /* 对外 */
-  window.__ecFeature = { open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; } };
+  window.__ecFeature = {
+    open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; },
+    meta: function (k) {
+      var f = FEATURES[k];
+      if (!f) return null;
+      return { kind: f.kind, role: f.role, title: f.title, mode: '通用', topicLabel: f.topicLabel || '课题', requireTopic: f.requireTopic !== false };
+    },
+    /* 主对话里直接调用时复用同一套 prompt 构造（prepare 可能异步） */
+    promptFor: function (k, values) {
+      var f = FEATURES[k];
+      if (!f) return Promise.reject(new Error('没有这个功能'));
+      try { return Promise.resolve(f.prepare ? f.prepare(values || {}) : f.build(values || {})); }
+      catch (e) { return Promise.reject(e); }
+    }
+  };
   /* 给外部模块（智学助教 Mermaid 导图）复用同一套画布与 Markdown 渲染 */
   window.__ecMind = { render: renderMindMap, fromOutline: parseOutline, md: mdToHtml };
 })();
@@ -7120,8 +7344,9 @@
   }
 
   /* ---------- 随堂自测：出题 → 作答 → 判分 ---------- */
-  function renderQuiz(d, graded) {
-    st.quiz = d;
+  function renderQuiz(d, graded, sc) {
+    sc = sc || st;
+    sc.quiz = d;
     var qs = d.questions || [];
     var html = metaChips(d, [d.topic ? '主题 ' + d.topic : '', qs.length ? qs.length + ' 题' : '']);
     if (graded) {
@@ -7130,7 +7355,7 @@
     }
     html += qs.map(function (q) {
       var det = graded ? (graded.details || []).filter(function (x) { return String(x.id) === String(q.id); })[0] : null;
-      var mine = det ? String(det.your_answer || '') : String(st.answers[q.id] || '');
+      var mine = det ? String(det.your_answer || '') : String(sc.answers[q.id] || '');
       var opts = (q.options || []).map(function (o) {
         var letter = String(o).trim().charAt(0).toUpperCase();
         var on = mine && mine.toUpperCase().charAt(0) === letter;
@@ -7156,31 +7381,35 @@
     return html;
   }
 
-  function submitQuiz() {
-    if (st.busy || !st.quiz) return;
-    var answers = Object.keys(st.answers).map(function (k) { return { id: Number(k), choice: st.answers[k] }; });
+  function submitQuiz(sc) {
+    sc = sc || st;
+    var box = sc.box || (ui && ui.box);
+    if (!box || sc.busy || !sc.quiz) return;
+    var answers = Object.keys(sc.answers).map(function (k) { return { id: Number(k), choice: sc.answers[k] }; });
     if (!answers.length) {
-      ui.box.innerHTML = '<p class="fx-empty fx-err">先点几个选项再提交。</p>' + renderQuiz(st.quiz, null);
+      box.innerHTML = '<p class="fx-empty fx-err">先点几个选项再提交。</p>' + renderQuiz(sc.quiz, null, sc);
       return;
     }
-    st.busy = true;
-    ui.box.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在判分…<em>0s</em></p>';
-    api('/quiz/grade', { quiz_id: st.quiz.quiz_id, session_id: session(), answers: answers }).then(function (g) {
-      endWait();
-      ui.box.innerHTML = renderQuiz(st.quiz, g);
+    sc.busy = true;
+    box.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在判分…<em>0s</em></p>';
+    api('/quiz/grade', { quiz_id: sc.quiz.quiz_id, session_id: session(), answers: answers }).then(function (g) {
+      sc.busy = false;
+      if (sc === st) endWait();
+      box.innerHTML = renderQuiz(sc.quiz, g, sc);
       say('判分完成：' + g.score + ' / ' + g.total);
       if (typeof window.__ecNotice === 'function') {
-        try { window.__ecNotice('随堂自测已判分', (st.quiz.topic || '') + ' · ' + g.score + '/' + g.total); } catch (e) {}
+        try { window.__ecNotice('随堂自测已判分', (sc.quiz.topic || '') + ' · ' + g.score + '/' + g.total); } catch (e) {}
       }
     }).catch(function (e) {
-      endWait();
-      ui.box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '判分失败') + '</p>' + renderQuiz(st.quiz, null);
+      sc.busy = false;
+      if (sc === st) endWait();
+      box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '判分失败') + '</p>' + renderQuiz(sc.quiz, null, sc);
     });
   }
 
   /* ---------- 各工具的渲染 ---------- */
   var R = {
-    quiz: function (d) { st.answers = {}; return renderQuiz(d, null); },
+    quiz: function (d, f, sc) { sc = sc || st; sc.answers = {}; return renderQuiz(d, null, sc); },
 
     cards: function (d) {
       return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', (d.cards || []).length + ' 张卡']) +
@@ -7273,8 +7502,8 @@
         (d.advice && d.advice.length ? secT('建议') + ulOf(d.advice) : '');
     },
 
-    coach: function (d) {
-      st.coach = true;
+    coach: function (d, f, sc) {
+      (sc || st).coach = true;
       return metaChips(d, [d.strategy || '作业辅导', '只给思路不给答案']) +
         (d.hints && d.hints.length ? secT('提示') + ulOf(d.hints) : '') +
         (d.next_question ? '<div class="zx-next"><b>下一步想一想：</b>' + esc(d.next_question) + '</div>' +
@@ -7282,7 +7511,7 @@
           '<button class="zx-btn primary" data-zx="coachsend">继续</button></div>' : '');
     },
 
-    coachFollow: function (d) { return R.coach(d); },
+    coachFollow: function (d, f, sc) { return R.coach(d, f, sc); },
 
     focus: function (d) {
       return metaChips(d, [d.topic ? '主题 ' + d.topic : '']) +
@@ -7638,19 +7867,94 @@
     });
   }
 
-  function followCoach() {
-    var inp = ui.wrap.querySelector('#zxCoach');
+  function followCoach(sc) {
+    sc = sc || st;
+    var box = sc.box || (ui && ui.box);
+    if (!box) return;
+    var inp = box.querySelector('#zxCoach');
     var q = inp ? String(inp.value || '').trim() : '';
-    if (!q) return;
-    if (st.busy) return;
-    st.busy = true;
-    ui.box.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>作业辅导思考中…<em>0s</em></p>';
+    if (!q || sc.busy) return;
+    sc.busy = true;
+    box.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>作业辅导思考中…<em>0s</em></p>';
     api('/homework-coach', { session_id: session(), question: q }).then(function (d) {
-      endWait();
-      ui.box.innerHTML = R.coach(d);
+      sc.busy = false;
+      if (sc === st) endWait();
+      box.innerHTML = R.coach(d, null, sc);
     }).catch(function (e) {
-      endWait();
-      ui.box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '调用失败') + '</p>';
+      sc.busy = false;
+      if (sc === st) endWait();
+      box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '调用失败') + '</p>';
+    });
+  }
+
+  /* ---------- 主对话复用：把工具结果渲染进任意容器（聊天气泡） ---------- */
+  function scopeOf(el) {
+    if (!el.__zxScope) {
+      el.__zxScope = { box: el, toolId: '', quiz: null, answers: {}, graded: null, busy: false, coach: false };
+    }
+    return el.__zxScope;
+  }
+
+  function runToolInto(host, toolId, params) {
+    if (!host) return Promise.reject(new Error('没有渲染容器'));
+    var t = toolById(toolId);
+    if (!t) return Promise.reject(new Error('没有这个工具：' + toolId));
+    var sc = scopeOf(host);
+    sc.toolId = toolId;
+    sc.answers = {};
+    sc.quiz = null;
+    sc.graded = null;
+    sc.busy = true;
+    sc.coach = false;
+    host.setAttribute('data-zxs', '1');
+    host.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>' + esc(t.label) + '生成中…<em>0s</em></p>';
+    var t0 = Date.now();
+    var tick = setInterval(function () {
+      var em = host.querySelector('em');
+      if (em) em.textContent = Math.round((Date.now() - t0) / 1000) + 's';
+    }, 400);
+    var f = params || {};
+    return t.run(f).then(function (d) {
+      clearInterval(tick);
+      sc.busy = false;
+      var html = '';
+      try { html = t.render(d || {}, f, sc); } catch (e) { html = '<p class="fx-empty fx-err">结果渲染失败：' + esc(e.message) + '</p>'; }
+      host.innerHTML = html || '<p class="fx-empty">后端没有返回内容。</p>';
+      say(t.label + ' · 完成，用时 ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
+      return d;
+    }, function (e) {
+      clearInterval(tick);
+      sc.busy = false;
+      host.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '调用失败') + '</p>';
+      throw e;
+    });
+  }
+
+  /* 气泡里的交互（选项 / 判分 / 继续追问）——和浮层里走同一套处理 */
+  function bindToolActions(host) {
+    if (!host || host.__zxsBound) return;
+    host.__zxsBound = true;
+    host.addEventListener('click', function (e) {
+      var el = (e.target && e.target.closest) ? e.target.closest('[data-zx]') : null;
+      if (!el || !host.contains(el)) return;
+      var act = el.getAttribute('data-zx');
+      var sc = scopeOf(host);
+      if (act === 'quizpick') {
+        if (sc.graded) return;
+        sc.answers[el.getAttribute('data-id')] = el.getAttribute('data-choice') || '';
+        var qz = el.closest('.zx-qz');
+        if (qz) [].forEach.call(qz.querySelectorAll('.qz-opt'), function (o) { o.classList.toggle('on', o === el); });
+        var tip = host.querySelector('.zx-actions .fx-tip');
+        if (tip) tip.textContent = '已选 ' + Object.keys(sc.answers).length + ' / ' + (((sc.quiz || {}).questions || []).length) + ' 题';
+        return;
+      }
+      if (act === 'quizsubmit') { submitQuiz(sc); return; }
+      if (act === 'coachsend') { followCoach(sc); return; }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var el = e.target;
+      if (el && el.id === 'zxCoach') { e.preventDefault(); followCoach(scopeOf(host)); }
     });
   }
 
@@ -7687,6 +7991,7 @@
   window.__ecZX = {
     open: open, close: closeOv,
     openTool: openTool, api: api, tools: TOOLS,
+    renderToolInto: runToolInto, bindToolActions: bindToolActions,
     pushStageTask: pushStageTask, uploadMaterial: uploadMaterial, materialJob: materialJob,
     chat: chat, mindmap: mindmap, image: sendImage, reset: reset, health: health,
     enabled: enabled, setEngine: setEngine,
