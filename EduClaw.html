@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -1326,6 +1326,35 @@
   html[data-theme="dark"] .ana-qa .aq-ans{color:#a8a0b8;border-top-color:rgba(255,255,255,.1)}
   html[data-theme="dark"] .ana-qa .aq-tags i{background:rgba(160,138,206,.2);color:#cfc0f2}
   html[data-theme="dark"] .ana-qa.open{background:#2b2440;border-color:rgba(160,138,206,.4)}
+  /* 三段式任务工作台 */
+  .tri-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .tri-head .tri-back{padding:5px 10px;font-size:11px;flex:0 0 auto}
+  .tri-head .tri-name{flex:1;min-width:0;font-size:12.5px;font-weight:600;color:#332e3d;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tri-hint{font-style:normal;font-size:10px;padding:1px 7px;border-radius:20px;margin-left:4px;
+    background:rgba(139,115,201,.14);color:#5a4693}
+  .tri-card{padding:10px 11px;border-radius:12px;background:#fff;border:1px solid rgba(64,44,86,.08);
+    margin-bottom:8px;display:flex;flex-direction:column;gap:5px}
+  .tri-card-top{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+  .tri-card-top b{font-size:12.5px;color:#332e3d}
+  .tri-card-top span{font-size:10.5px;color:#a099a8}
+  .tri-card-top em{font-size:10px;color:#a099a8;font-style:normal}
+  .tri-card-top .tri-min{width:46px;margin-left:auto;text-align:center;font-size:11px;padding:3px 4px;
+    border-radius:8px;border:1px solid rgba(64,44,86,.14);background:#fbf9fd;color:#3a3446}
+  .tri-lb{font-size:10px;color:#a099a8}
+  .tri-in{width:100%;font:inherit;font-size:11.5px;padding:6px 9px;border-radius:9px;
+    border:1px solid rgba(64,44,86,.14);background:#fbf9fd;color:#3a3446}
+  .tri-ta{width:100%;font:inherit;font-size:11.5px;line-height:1.6;padding:6px 9px;border-radius:9px;
+    border:1px solid rgba(64,44,86,.14);background:#fbf9fd;color:#3a3446;resize:vertical}
+  .tri-in:focus,.tri-ta:focus,.tri-min:focus{outline:none;border-color:rgba(139,115,201,.6);
+    box-shadow:0 0 0 3px rgba(139,115,201,.12)}
+  html[data-theme="dark"] .tri-head .tri-name{color:#eae6f3}
+  html[data-theme="dark"] .tri-hint{background:rgba(160,138,206,.2);color:#cfc0f2}
+  html[data-theme="dark"] .tri-card{background:#262133;border-color:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .tri-card-top b{color:#eae6f3}
+  html[data-theme="dark"] .tri-card-top span,html[data-theme="dark"] .tri-lb{color:#928aa3}
+  html[data-theme="dark"] .tri-in,html[data-theme="dark"] .tri-ta,html[data-theme="dark"] .tri-min{
+    background:#1f1b2b;border-color:rgba(255,255,255,.1);color:#ded9ea}
   .kpi .kv small{color:#a89fb0}
   /* 输入框右侧的拍照按钮 */
   .cam{width:28px;height:28px;position:relative}
@@ -4393,11 +4422,14 @@
       after: function () { anaAutoTried = 0; loadAnalytics(); }
     },
 
-    /* 课程资料：上传 → 自动切块入库 → 抽知识点（学情看板与答疑检索的数据底座） */
+    /* 课程资料：上传 → 自动切块入库 → 抽知识点 → 每份资料的三段式任务 */
     files: {
       ico: 'folder', title: '课程资料',
-      sub: function () { return '教材 / 课件 / 习题，自动切块入库'; },
+      sub: function () {
+        return triState.fileId ? '三段式任务 · 预习 / 课中 / 课后' : '教材 / 课件 / 习题，自动切块入库';
+      },
       render: function () {
+        if (triState.fileId) return triRender();
         return '<div class="pn-actions">' +
             '<button class="pn-btn primary" data-act="file-pick">上传资料</button>' +
             '<button class="pn-btn" data-act="kg-all">更新知识图谱</button>' +
@@ -4408,7 +4440,10 @@
           '<div id="fileListBox"><p class="pn-note">读取中…</p></div>' +
           '<p class="pn-note">txt / md / docx 能抽出正文并自动切块；PDF、PPT、Excel 只保存文件、读不出正文。单个文件上限 12 MB。</p>';
       },
-      after: function () { bindFileInput(); loadFiles(); loadKg(); }
+      after: function () {
+        if (triState.fileId) { loadTri(); return; }
+        bindFileInput(); loadFiles(); loadKg();
+      }
     },
 
     /* 设置 */
@@ -4690,7 +4725,10 @@
             (canRead && todo > 0
               ? '<button class="pn-btn" data-act="kg-file" data-id="' + esc2(f.id) + '" title="对这份资料抽知识点">抽知识点</button>'
               : '') +
-            '<button class="pn-btn' + (canRead ? ' primary' : '') + '" data-act="file-exercise" data-id="' + esc2(f.id) + '" data-name="' + esc2(f.name) + '"' +
+            (canRead
+              ? '<button class="pn-btn primary" data-act="tri-open" data-id="' + esc2(f.id) + '" data-name="' + esc2(f.name) + '" title="三段式任务：预习 / 课中 / 课后">三段式</button>'
+              : '') +
+            '<button class="pn-btn" data-act="file-exercise" data-id="' + esc2(f.id) + '" data-name="' + esc2(f.name) + '"' +
               (canRead ? '' : ' disabled title="这份资料抽不出正文，换 txt/md/docx"') + '>配套练习</button>' +
             '<button class="row-del" data-act="file-del" data-id="' + esc2(f.id) + '" title="删除这份资料">✕</button>' +
           '</div>';
@@ -4825,6 +4863,14 @@
 
   function anaA(s) { return esc2(String(s == null ? '' : s)); }
 
+  /* 后端时间是「UTC 但没写时区」的字符串，补 Z 再交给 relTime 换算 */
+  function relApi(src) {
+    var s = String(src || '').trim().replace(' ', 'T');
+    if (!s) return '';
+    if (!/(?:z|[+-]\d{2}:?\d{2})$/i.test(s)) s += 'Z';
+    return relTime(Date.parse(s) || 0);
+  }
+
   function anaChips(tagList, clickable) {
     return tagList.map(function (t) {
       var name = typeof t === 'string' ? t : t.tag;
@@ -4847,7 +4893,7 @@
           '<div class="aq-top">' +
             (showName ? '<span class="aq-name">' + anaA(r.name) + '</span>' : '') +
             (r.flag === 'mistake' ? '<span class="aq-flag">错题</span>' : '') +
-            '<span class="aq-time">' + relTime(r.at) + '</span>' +
+            '<span class="aq-time">' + relApi(r.at) + '</span>' +
             (open ? '<span class="aq-more">收起</span>' : '<span class="aq-more">回答摘要</span>') +
           '</div>' +
           '<div class="aq-q">' + anaA(r.q) + '</div>' +
@@ -4915,7 +4961,7 @@
       return '<div class="ana-diff">' +
           '<span class="ad-rank">' + (i + 1) + '</span>' +
           '<span class="ad-tx"><b>' + anaA(h.tag) + '</b>' +
-            '<span>' + h.n + ' 次提问 · ' + h.students + ' 人 · ' + anaA(h.hint) + ' · ' + relTime(h.last) + '</span>' +
+            '<span>' + h.n + ' 次提问 · ' + h.students + ' 人 · ' + anaA(h.hint) + ' · ' + relApi(h.last) + '</span>' +
             (h.sample ? '<span class="ad-q">“' + anaA(String(h.sample).slice(0, 38)) + '”</span>' : '') +
           '</span>' +
           '<button class="pn-btn" data-act="ana-tag" data-tag="' + anaA(h.tag) + '">看提问</button>' +
@@ -4990,6 +5036,130 @@
       });
     }
     step();
+  }
+
+  /* ---------- 三段式任务：预习 / 课中 / 课后 ---------- */
+  var triState = { fileId: '', name: '', loaded: false };
+  var TRI_STAGES = [
+    { key: 'pre', label: '预习', sub: '课前 · 先看先想', min: 15 },
+    { key: 'in', label: '课中', sub: '课上 · 活动与当堂练', min: 40 },
+    { key: 'post', label: '课后', sub: '课后 · 作业与巩固', min: 20 }
+  ];
+
+  function triRender() {
+    return '<div class="tri-head">' +
+        '<button class="pn-btn tri-back" data-act="tri-back">← 返回资料</button>' +
+        '<span class="tri-name" title="' + esc2(triState.name) + '">' + esc2(triState.name || '资料') + '</span>' +
+      '</div>' +
+      '<div class="pn-actions">' +
+        '<button class="pn-btn primary" data-act="tri-draft">按本班学情起草</button>' +
+        '<button class="pn-btn" data-act="tri-save">保存</button>' +
+      '</div>' +
+      '<div id="triNotice" class="pn-note">读取任务配置…</div>' +
+      '<div id="triBox"></div>' +
+      '<p class="pn-note">任务每行一条；起草只是初稿，改完点「保存」。<br />起草会用到这份资料的正文，以及学情看板里本班最近反复问的知识点。</p>';
+  }
+
+  function triBody(stages) {
+    return TRI_STAGES.map(function (s) {
+      var v = (stages && stages[s.key]) || {};
+      var items = (v.items && v.items.length) ? v.items : [];
+      return '<div class="tri-card">' +
+          '<div class="tri-card-top"><b>' + s.label + '</b><span>' + s.sub + '</span>' +
+            '<input class="tri-min" type="number" min="1" max="180" data-tri="minutes" data-stage="' + s.key + '" value="' + (Number(v.minutes) || s.min) + '" title="预计分钟" /><em>分钟</em>' +
+          '</div>' +
+          '<label class="tri-lb">学习目标</label>' +
+          '<input class="tri-in" type="text" data-tri="goal" data-stage="' + s.key + '" value="' + esc2(v.goal || '') + '" placeholder="一句话目标，例如：能说出两个阶段的场所和产物" />' +
+          '<label class="tri-lb">任务（每行一条）</label>' +
+          '<textarea class="tri-ta" rows="' + Math.min(8, Math.max(3, items.length + 1)) + '" data-tri="items" data-stage="' + s.key + '"' +
+            ' placeholder="例如：读第 2 段，用自己的话写出光合作用的两个阶段">' + esc2(items.join('\n')) + '</textarea>' +
+        '</div>';
+    }).join('');
+  }
+
+  function triCollect() {
+    var out = {};
+    TRI_STAGES.forEach(function (s) {
+      var goalEl = document.querySelector('[data-tri="goal"][data-stage="' + s.key + '"]');
+      var minEl = document.querySelector('[data-tri="minutes"][data-stage="' + s.key + '"]');
+      var taEl = document.querySelector('[data-tri="items"][data-stage="' + s.key + '"]');
+      out[s.key] = {
+        title: s.label,
+        minutes: Number(minEl && minEl.value) || s.min,
+        goal: goalEl ? String(goalEl.value || '').trim() : '',
+        items: taEl
+          ? String(taEl.value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean)
+          : []
+      };
+    });
+    return out;
+  }
+
+  function loadTri() {
+    var box = document.getElementById('triBox');
+    var note = document.getElementById('triNotice');
+    if (!box) return;
+    if (!window.EC || window.EC.offline) { box.innerHTML = '<p class="pn-note">离线模式不能配置三段式任务</p>'; return; }
+    window.EC.get('/tasks?fileId=' + encodeURIComponent(triState.fileId)).then(function (r) {
+      if (!box.isConnected) return;
+      var d = (r && r.ok && r.data) || {};
+      triState.loaded = true;
+      box.innerHTML = triBody(d.stages || {});
+      if (note) {
+        var hint = (d.hint || []).map(function (h) { return h.tag; });
+        note.innerHTML = d.stages
+          ? '已保存的三段式任务（' + relApi(d.updatedAt) + ' 更新）' +
+            (hint.length ? '<br />本班最近反复问：' + hint.map(function (t) { return '<i class="tri-hint">' + esc2(t) + '</i>'; }).join('') : '')
+          : '还没有配置。可以先「按本班学情起草」再改，也可以直接自己填。' +
+            (hint.length ? '<br />本班最近反复问：' + hint.map(function (t) { return '<i class="tri-hint">' + esc2(t) + '</i>'; }).join('') + '，起草时会优先安排。' : '');
+      }
+    }, function () {
+      if (box.isConnected) box.innerHTML = '<p class="pn-note">读取失败，稍后再试</p>';
+    });
+  }
+
+  function triDraft() {
+    var box = document.getElementById('triBox');
+    var note = document.getElementById('triNotice');
+    if (!box || triState.drafting) return;
+    triState.drafting = true;
+    if (note) note.innerHTML = '正在按课件正文和本班学情起草…（大约 10~30 秒）';
+    window.EC.post('/tasks/draft', { fileId: triState.fileId }).then(function (r) {
+      triState.drafting = false;
+      if (!r || !r.ok) {
+        if (note) note.innerHTML = esc2((r && r.data && r.data.error) || '起草失败，再点一次试试');
+        return;
+      }
+      var d = r.data || {};
+      if (box.isConnected) box.innerHTML = triBody(d.stages || {});
+      var hint = (d.hint || []).map(function (h) { return h.tag; });
+      if (note) {
+        note.innerHTML = '已起草，改完记得点「保存」' +
+          (hint.length ? '<br />参考了本班最近反复问的知识点：' + hint.map(function (t) { return '<i class="tri-hint">' + esc2(t) + '</i>'; }).join('') : '');
+      }
+      say('三段式初稿好了，检查一下再保存');
+    }, function () {
+      triState.drafting = false;
+      if (note) note.innerHTML = '网络异常，起草中断';
+    });
+  }
+
+  function triSave() {
+    var note = document.getElementById('triNotice');
+    var stages = triCollect();
+    var total = TRI_STAGES.reduce(function (n, s) { return n + stages[s.key].items.length; }, 0);
+    if (!total) { say('三段任务都还是空的，先写几条或点「起草」'); return; }
+    window.EC.post('/tasks', { fileId: triState.fileId, stages: stages, source: 'manual' }).then(function (r) {
+      if (!r || !r.ok) {
+        if (note) note.innerHTML = esc2((r && r.data && r.data.error) || '保存失败');
+        return;
+      }
+      say('三段式任务已保存（' + total + ' 条）');
+      addNotice('三段式任务已保存', (triState.name || '资料') + ' · ' + total + ' 条任务');
+      if (note) note.innerHTML = '已保存 · ' + total + ' 条任务';
+    }, function () {
+      if (note) note.innerHTML = '网络异常，没保存成功';
+    });
   }
 
   /* ---------- 面板内动作（事件委托） ---------- */
@@ -5123,6 +5293,22 @@
     }
     if (act === 'cls-create') { createClass(); return; }
     if (act === 'cls-join') { joinClass(); return; }
+    if (act === 'tri-open') {
+      triState.fileId = el.getAttribute('data-id') || '';
+      triState.name = el.getAttribute('data-name') || '';
+      triState.loaded = false;
+      openPanel('files');
+      return;
+    }
+    if (act === 'tri-back') {
+      triState.fileId = '';
+      triState.name = '';
+      triState.loaded = false;
+      openPanel('files');
+      return;
+    }
+    if (act === 'tri-draft') { triDraft(); return; }
+    if (act === 'tri-save') { triSave(); return; }
     if (act === 'copy-code') {
       var cc = el.getAttribute('data-code') || '';
       if (navigator.clipboard && navigator.clipboard.writeText) {

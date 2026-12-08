@@ -245,6 +245,18 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_qa_msg ON qa_log (msg_id);
   CREATE INDEX IF NOT EXISTS idx_qa_student ON qa_log (student_phone);
   CREATE INDEX IF NOT EXISTS idx_qa_time ON qa_log (asked_at);
+
+  /* 三段式任务配置：一份资料对应「预习 / 课中 / 课后」三段任务 */
+  CREATE TABLE IF NOT EXISTS task_configs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_phone TEXT NOT NULL,
+    file_id    TEXT NOT NULL,
+    stages     TEXT NOT NULL,
+    source     TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_task_file ON task_configs (user_phone, file_id);
 `);
 
 /* ============================== 工具 ============================== */
@@ -1599,6 +1611,145 @@ function apiAnalytics(req, res) {
   });
 }
 
+/* ============================== 三段式任务（预习 / 课中 / 课后） ============================== */
+const TRI_KEYS = ['pre', 'in', 'post'];
+const TRI_TITLES = { pre: '预习', in: '课中', post: '课后' };
+const TRI_MINS = { pre: 15, in: 40, post: 20 };
+
+/* 老师的学生最近反复问到的知识点，用来给起草埋任务 */
+function hardTagsFor(teacherPhone, limit) {
+  const students = classStudents(teacherPhone, '');
+  if (!students.length) return [];
+  const marks = students.map(() => '?').join(',');
+  const since = new Date(Date.now() - 30 * 86400000).toISOString().replace('T', ' ').slice(0, 19);
+  const rows = db.prepare(`SELECT tags FROM qa_log WHERE student_phone IN (${marks}) AND asked_at >= ?`).all(...students, since);
+  const count = new Map();
+  rows.forEach((r) => {
+    let tags = [];
+    try { tags = JSON.parse(r.tags || '[]'); } catch (e) { tags = []; }
+    tags.forEach((t) => count.set(t, (count.get(t) || 0) + 1));
+  });
+  return [...count.entries()]
+    .filter(([, n]) => n >= 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, Math.max(1, limit || 3))
+    .map(([tag, n]) => ({ tag, n }));
+}
+
+/* 把模型/前端给的 stages 洗成固定结构，避免脏数据进库 */
+function normStages(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const out = {};
+  TRI_KEYS.forEach((k) => {
+    const v = (src[k] && typeof src[k] === 'object') ? src[k] : {};
+    const items = (Array.isArray(v.items) ? v.items : [])
+      .map((x) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, 120))
+      .filter(Boolean)
+      .slice(0, 8);
+    out[k] = {
+      title: TRI_TITLES[k],
+      minutes: Math.min(Math.max(Number(v.minutes) || TRI_MINS[k], 1), 180),
+      goal: String(v.goal || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      items
+    };
+  });
+  return out;
+}
+
+function taskRow(phone, fileId) {
+  return db.prepare('SELECT * FROM task_configs WHERE user_phone = ? AND file_id = ?').get(phone, fileId);
+}
+
+/* GET /api/tasks?fileId= → 已保存的三段式 + 本班难点提示 */
+function apiTasks(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const fileId = String(url.searchParams.get('fileId') || '');
+  const row = fileId ? taskRow(phone, fileId) : null;
+  let stages = null;
+  if (row) {
+    try { stages = normStages(JSON.parse(row.stages)); } catch (e) { stages = null; }
+  }
+  return sendJSON(res, 200, {
+    ok: true, fileId, stages,
+    source: row ? row.source || '' : '',
+    updatedAt: row ? row.updated_at : '',
+    hint: hardTagsFor(phone, 3)
+  });
+}
+
+/* POST /api/tasks → 保存三段式 */
+async function apiTasksSave(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const body = await readJSON(req);
+  const fileId = String(body.fileId || '');
+  if (!fileId) return fail(res, 400, 'NO_FILE', '缺少资料 id', 'fileId');
+  const f = db.prepare('SELECT id, orig_name FROM files WHERE id = ? AND user_phone = ?').get(fileId, phone);
+  if (!f) return fail(res, 404, 'FILE_NOT_FOUND', '没有这份资料');
+
+  const stages = normStages(body.stages);
+  const source = /^(ai|manual)$/.test(String(body.source || '')) ? String(body.source) : 'manual';
+  const ts = nowISO();
+  const exists = taskRow(phone, fileId);
+  if (exists) {
+    db.prepare('UPDATE task_configs SET stages = ?, source = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(stages), source, ts, exists.id);
+  } else {
+    db.prepare('INSERT INTO task_configs (user_phone, file_id, stages, source, created_at, updated_at) VALUES (?,?,?,?,?,?)')
+      .run(phone, fileId, JSON.stringify(stages), source, ts, ts);
+  }
+  const total = TRI_KEYS.reduce((n, k) => n + stages[k].items.length, 0);
+  console.log(`[三段式] ${maskPhone(phone)} 保存 ${f.orig_name}（${total} 条任务，来源 ${source}）`);
+  return sendJSON(res, 200, { ok: true, fileId, stages, source, updatedAt: ts });
+}
+
+/* POST /api/tasks/draft → 按课件正文 + 本班学情起草三段式（不落库，前端确认后再保存） */
+async function apiTasksDraft(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const body = await readJSON(req);
+  const fileId = String(body.fileId || '');
+  const f = db.prepare('SELECT id, orig_name, text FROM files WHERE id = ? AND user_phone = ?').get(fileId, phone);
+  if (!f) return fail(res, 404, 'FILE_NOT_FOUND', '没有这份资料');
+  const text = String(f.text || '').trim();
+  if (text.length < 20) return fail(res, 400, 'NO_TEXT', '这份资料读不出正文，换 txt / md / docx 再试');
+
+  const hint = hardTagsFor(phone, 3);
+  const hintLine = hint.length
+    ? '本班学生最近反复问到的知识点（务必在任务里安排上）：' + hint.map((h) => h.tag).join('、') + '\n'
+    : '';
+  const prompt = '你是有经验的老师，请根据下面的课件正文设计「预习 / 课中 / 课后」三段式学习任务。\n' +
+    '要求：\n' +
+    '- 每段 3~5 条任务，每条一句话，动词开头，学生能直接照着做；\n' +
+    '- 预习：15 分钟内可完成，含 1 个带思考的引导问题；\n' +
+    '- 课中：围绕课堂活动、讨论、当堂练习；\n' +
+    '- 课后：作业与巩固，含 1 条自检清单；\n' +
+    hintLine +
+    '只输出 JSON，不要解释、不要代码块，格式：\n' +
+    '{"pre":{"minutes":15,"goal":"一句话目标","items":["任务1","任务2"]},' +
+    '"in":{"minutes":40,"goal":"...","items":["..."]},' +
+    '"post":{"minutes":20,"goal":"...","items":["..."]}}\n\n' +
+    '【课件正文】\n' + text.slice(0, 2000);
+
+  let stages = null;
+  try {
+    const out = await llm.planStep({ messages: [{ role: 'user', content: prompt }], tools: [], mode: '通用', role: '老师' });
+    const raw = String(out.content || '');
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (m) stages = normStages(JSON.parse(m[0]));
+  } catch (e) {
+    console.error('[三段式] 起草失败：' + e.message);
+  }
+  if (!stages || !TRI_KEYS.some((k) => stages[k].items.length)) {
+    return fail(res, 502, 'DRAFT_FAILED', '这次没起草出来，再点一次试试');
+  }
+  const total = TRI_KEYS.reduce((n, k) => n + stages[k].items.length, 0);
+  console.log(`[三段式] ${maskPhone(phone)} 起草 ${f.orig_name}（${total} 条任务）`);
+  return sendJSON(res, 200, { ok: true, fileId, stages, hint, source: 'ai' });
+}
+
 /* 重命名会话（教案 / PPT / 导图等生成会话用它写一个人类可读的标题） */
 async function apiRenameConversation(req, res) {
   const body = await readJSON(req);
@@ -1704,6 +1855,9 @@ async function apiGetPpt(req, res) {
   'POST /api/classes/join': apiJoinClass,
   'GET /api/analytics': apiAnalytics,
   'POST /api/analytics/build': apiAnalyticsBuild,
+  'GET /api/tasks': apiTasks,
+  'POST /api/tasks': apiTasksSave,
+  'POST /api/tasks/draft': apiTasksDraft,
   'POST /api/ppt': apiMakePpt,
   'GET /api/ppt': apiGetPpt
 };
