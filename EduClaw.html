@@ -2866,6 +2866,8 @@
   }
   function enterApp(user, instant) {
     applyUser(user);
+    /* 重新登录 = 新的一次会话；历史里的旧会话仍然保留 */
+    if (!instant && typeof window.__ecResetSession === 'function') window.__ecResetSession();
     var who = user ? user.name + '（' + user.role + '）' : state.role;
     if (instant) {
       loginView.hidden = true;
@@ -2979,6 +2981,8 @@
     $('acct').value = '';
     clearAllErrors();
     say('已退出登录');
+    /* 退出登录 = 本次会话结束；历史里的旧会话仍然保留，下次登录另起一条 */
+    if (typeof window.__ecResetSession === 'function') window.__ecResetSession();
     if (typeof window.__refreshStats === 'function') window.__refreshStats();
     if (typeof window.__closeDrawer === 'function') window.__closeDrawer();
   }
@@ -4188,6 +4192,22 @@
     }, function () { return null; });
   }
   window.__ecAppendHistory = appendHistory;
+  /* 供功能工作台 / 智学浮层复用同一次会话：一次登录期间只留一条历史 */
+  window.__ecConvId = function () { return state.convId || ''; };
+  window.__ecResetSession = function () {
+    state.convId = '';
+    state.messages = [];
+    try { localStorage.removeItem('educlaw.conv'); } catch (e) {}
+    if (scroll) scroll.innerHTML = '';
+    if (titleEl) titleEl.textContent = '新会话';
+    if (taskPanel) fillTaskList();
+  };
+  window.__ecSetConvId = function (id) {
+    if (!id || state.convId === id) return;
+    state.convId = String(id);
+    try { localStorage.setItem('educlaw.conv', state.convId); } catch (e) {}
+    if (taskPanel) fillTaskList();
+  };
 
   /* 重新进入页面时自动回到最新那个任务（桌面端体验） */
   var triedRestore = false;
@@ -6550,7 +6570,7 @@
       var ctrl = new AbortController();
       active.ctrl = ctrl;
       var payload = JSON.stringify({
-        conversationId: convId(f.convKey || (f.kind === 'tree' ? 'mindmap' : 'lesson')),
+        conversationId: (window.__ecConvId && window.__ecConvId()) || '',   /* 统一写进当前会话，不再单开 feat_ 会话 */
         messages: [{ role: 'user', content: promptText }],
         mode: '通用',
         role: f.role
@@ -6594,6 +6614,7 @@
                 if (!data || data === '[DONE]') return;
                 var obj;
                 try { obj = JSON.parse(data); } catch (e) { return; }
+                if (obj.conversationId && window.__ecSetConvId) window.__ecSetConvId(obj.conversationId);
                 if (obj.delta) { active.raw += obj.delta; paint(false); }
                 if (obj.error) err = new Error(obj.error);
               });
