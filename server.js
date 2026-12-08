@@ -1274,13 +1274,32 @@ async function apiClasses(req, res) {
     ).all(phone);
     return sendJSON(res, 200, { ok: true, isTeacher: true, items });
   }
+  /* 学生端只给班级名和老师，不给邀请码（邀请码只属于老师） */
   const items = db.prepare(
-    `SELECT c.id, c.name, c.code, m.joined_at,
+    `SELECT c.id, c.name, m.joined_at,
             (SELECT name FROM users u WHERE u.phone = c.teacher_phone) AS teacher
        FROM class_members m JOIN classes c ON c.id = m.class_id
       WHERE m.student_phone = ? ORDER BY m.joined_at DESC`
   ).all(phone);
   return sendJSON(res, 200, { ok: true, isTeacher: false, items });
+}
+
+/* 删除班级：只有班主任本人能删，连班里成员一起清掉（学生的提问记录保留） */
+function apiDeleteClass(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const me = db.prepare('SELECT role FROM users WHERE phone = ?').get(phone);
+  if (!me || me.role !== '老师') return fail(res, 403, 'FORBIDDEN', '只有老师可以删除班级');
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const id = String(url.searchParams.get('id') || '').trim();
+  if (!id) return fail(res, 400, 'BAD_CLASS', '缺少班级 id', 'id');
+  const cls = db.prepare('SELECT id, name, code FROM classes WHERE id = ? AND teacher_phone = ?').get(id, phone);
+  if (!cls) return fail(res, 404, 'CLASS_NOT_FOUND', '没有这个班级（或不是你的班）');
+  const members = db.prepare('SELECT COUNT(*) c FROM class_members WHERE class_id = ?').get(id).c;
+  db.prepare('DELETE FROM class_members WHERE class_id = ?').run(id);
+  db.prepare('DELETE FROM classes WHERE id = ?').run(id);
+  console.log(`[班级] ${maskPhone(phone)} 删除 ${cls.name}（${cls.code}，${members} 名学生）`);
+  return sendJSON(res, 200, { ok: true, id, name: cls.name, removedMembers: members });
 }
 
 async function apiJoinClass(req, res) {
@@ -1853,6 +1872,7 @@ async function apiGetPpt(req, res) {
   'GET /api/classes': apiClasses,
   'POST /api/classes': apiClasses,
   'POST /api/classes/join': apiJoinClass,
+  'DELETE /api/classes': apiDeleteClass,
   'GET /api/analytics': apiAnalytics,
   'POST /api/analytics/build': apiAnalyticsBuild,
   'GET /api/tasks': apiTasks,

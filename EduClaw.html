@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -1313,6 +1313,24 @@
   .ana-qa .aq-ans{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(64,44,86,.12);
     font-size:11px;color:#6b6478;line-height:1.55}
   .ana-qa.open{border-color:rgba(139,115,201,.4);background:#fcfaff}
+  /* 学情看板：班级条（切班 + 邀请码 + 删除） */
+  .ana-tag.add{background:transparent;border:1px dashed rgba(139,115,201,.5);color:#6b5b9b}
+  .ana-cls-bar{display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:11px;margin:2px 0 8px;
+    background:linear-gradient(160deg,#f7f2fd,#fdf6f9);border:1px solid rgba(139,115,201,.22)}
+  .ana-cls-bar .ac-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .ana-cls-bar .ac-tx b{font-size:12px;color:#332e3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ana-cls-bar .ac-tx span{font-size:10px;color:#a099a8}
+  .ana-cls-bar .cls-code{flex:0 0 auto;border:0;border-radius:8px;padding:3px 9px;cursor:pointer;
+    font-family:ui-monospace,monospace;font-size:11px;letter-spacing:1px;color:#5a4693;background:rgba(139,115,201,.16)}
+  .ana-cls-bar .cls-code:hover{background:rgba(139,115,201,.28)}
+  .ana-cls-bar .pn-btn{flex:0 0 auto;padding:4px 9px;font-size:11px}
+  .tri-warn{color:#b0672f}
+  html[data-theme="dark"] .ana-tag.add{border-color:rgba(160,138,206,.5);color:#cfc0f2}
+  html[data-theme="dark"] .ana-cls-bar{background:linear-gradient(160deg,#2a2440,#332a48);border-color:rgba(160,138,206,.26)}
+  html[data-theme="dark"] .ana-cls-bar .ac-tx b{color:#eae6f3}
+  html[data-theme="dark"] .ana-cls-bar .ac-tx span{color:#928aa3}
+  html[data-theme="dark"] .ana-cls-bar .cls-code{color:#cfc0f2;background:rgba(160,138,206,.22)}
+  html[data-theme="dark"] .tri-warn{color:#e0a97a}
   html[data-theme="dark"] .ana-tag{background:rgba(160,138,206,.2);color:#cfc0f2}
   html[data-theme="dark"] .ana-tag b{color:#eee7ff}
   html[data-theme="dark"] .ana-tag.on{background:#8b73c9;color:#fff}
@@ -4815,7 +4833,8 @@
             '<input id="clsName" type="text" placeholder="班级名称，例如 初二(3)班" />' +
             '<button class="pn-btn primary" data-act="cls-create">建班</button>' +
           '</div>' +
-          '<p class="pn-note">邀请码 6 位，学生登录后在「我的账号 → 班级」填入即可加入。</p>';
+          '<p class="pn-note">邀请码 6 位，学生登录后在「我的账号 → 班级」填入即可加入。</p>' +
+          '<div class="pn-actions"><button class="pn-btn" data-act="ana-open-board">在学情看板里管理班级</button></div>';
         var inp = document.getElementById('clsName');
         if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); createClass(); } });
       } else {
@@ -4856,7 +4875,7 @@
   }
 
   /* ---------- 学情看板：提问热点 / 课堂难点 / 答疑记录 ---------- */
-  var anaState = { classId: '', tag: '', openId: 0 };
+  var anaState = { classId: '', tag: '', openId: 0, newOpen: false, delAsk: '' };
   var anaData = null;
   var anaBusy = false;
   var anaAutoTried = 0;
@@ -4929,19 +4948,12 @@
 
     /* ---- 老师：班级学情 ---- */
     var cls = d.classes || [];
+    var clsBlock = anaClassBlock(cls, d.classId);
     if (!cls.length) {
-      box.innerHTML = emptyBox('chart', '还没有班级', '先在「我的账号 → 班级」建一个班，把 6 位邀请码发给学生；学生提问后这里就会出现提问热点和课堂难点。') +
-        '<div class="pn-actions"><button class="pn-btn primary" data-act="ana-account">去建班</button></div>';
+      box.innerHTML = clsBlock + emptyBox('chart', '还没有班级', '点上面的「+ 新建班级」建一个班，把 6 位邀请码发给学生；学生提问后这里就会出现提问热点和课堂难点。');
       return;
     }
     var sel = anaState.classId || d.classId || cls[0].id;
-    var clsChips = cls.length > 1
-      ? '<p class="pn-label">选择班级</p><div class="ana-hot">' + cls.map(function (c) {
-          return '<button class="ana-tag' + (c.id === sel ? ' on' : '') + '" data-act="ana-class" data-id="' + anaA(c.id) + '">' +
-            anaA(c.name) + ' <b>' + (c.members || 0) + '</b></button>';
-        }).join('') + '</div>'
-      : '';
-
     var kpis = '<div class="kpi-grid">' +
         '<div class="kpi"><b>' + (d.students || 0) + '</b><span>班级学生</span></div>' +
         '<div class="kpi"><b>' + (d.total || 0) + '</b><span>近 ' + d.days + ' 天提问</span></div>' +
@@ -4952,8 +4964,8 @@
     if (!d.total) {
       var why = d.pending
         ? '有 ' + d.pending + ' 条新提问还没归纳，点上面的「更新班级学情」。'
-        : (d.students ? '这个班的学生还没提问过。把邀请码发出去，他们提问后会自动按知识点归类。' : '这个班还没有学生加入，先在「我的账号 → 班级」把邀请码发给学生。');
-      box.innerHTML = clsChips + kpis + emptyBox('chart', '还没有提问数据', why);
+        : (d.students ? '这个班的学生还没提问过。把邀请码发出去，他们提问后会自动按知识点归类。' : '这个班还没有学生加入，把上面的邀请码发给学生即可。');
+      box.innerHTML = clsBlock + kpis + emptyBox('chart', '还没有提问数据', why);
       return;
     }
 
@@ -4968,7 +4980,7 @@
         '</div>';
     }).join('');
 
-    box.innerHTML = clsChips + kpis +
+    box.innerHTML = clsBlock + kpis +
       '<p class="pn-label">提问热点 · 近 ' + d.days + ' 天</p>' +
       '<div class="ana-hot">' + anaChips(d.hot || [], true) + '</div>' +
       (hard
@@ -4977,6 +4989,80 @@
       '<p class="pn-label">答疑记录' + (anaState.tag ? ' · ' + anaA(anaState.tag) : '') + '</p>' +
       (anaState.tag ? '<div class="pn-actions"><button class="pn-btn" data-act="ana-tag" data-tag="">显示全部</button></div>' : '') +
       anaQaList(d, true);
+  }
+
+  /* 班级条：切班 + 邀请码（只有老师看得到）+ 新建 / 删除 */
+  function anaClassBlock(cls, activeId) {
+    var sel = anaState.classId || activeId || (cls[0] && cls[0].id) || '';
+    var cur = cls.filter(function (c) { return c.id === sel; })[0] || cls[0] || null;
+    var chips = '<p class="pn-label">班级</p><div class="ana-hot">' +
+      cls.map(function (c) {
+        return '<button class="ana-tag' + (cur && c.id === cur.id ? ' on' : '') + '" data-act="ana-class" data-id="' + anaA(c.id) + '">' +
+          anaA(c.name) + ' <b>' + (c.members || 0) + '</b></button>';
+      }).join('') +
+      '<button class="ana-tag add" data-act="ana-new">+ 新建班级</button></div>';
+
+    var form = '';
+    if (anaState.newOpen) {
+      form = '<div class="pn-addline" style="margin:6px 0 8px">' +
+          '<input id="anaClsName" type="text" maxlength="30" placeholder="班级名称，例如 初二(4)班" />' +
+          '<button class="pn-btn primary" data-act="ana-create">建班</button>' +
+          '<button class="pn-btn" data-act="ana-new-cancel">取消</button>' +
+        '</div>';
+    }
+
+    var bar = '';
+    if (cur) {
+      bar = '<div class="ana-cls-bar">' +
+          '<div class="ac-tx"><b>' + anaA(cur.name) + '</b>' +
+            '<span>' + (cur.members || 0) + ' 名学生 · 邀请码只有你能看到</span></div>' +
+          '<button class="cls-code" data-act="ana-copy-code" data-code="' + anaA(cur.code) + '" title="点击复制邀请码">' + anaA(cur.code) + '</button>' +
+          (anaState.delAsk === cur.id
+            ? '<button class="pn-btn danger" data-act="ana-del-confirm" data-id="' + anaA(cur.id) + '">确认删除</button>' +
+              '<button class="pn-btn" data-act="ana-del-cancel">取消</button>'
+            : '<button class="row-del" data-act="ana-del-class" data-id="' + anaA(cur.id) + '" title="删除这个班级">✕</button>') +
+        '</div>' +
+        (anaState.delAsk === cur.id
+          ? '<p class="pn-note tri-warn">删除后这个班的学生会被移出，邀请码作废；学生的对话和答疑记录不会删。</p>'
+          : '');
+    }
+    return chips + form + bar;
+  }
+
+  function anaCreateClass() {
+    var inp = document.getElementById('anaClsName');
+    var name = inp ? String(inp.value || '').trim() : '';
+    if (!name) { say('先写个班级名称'); if (inp) inp.focus(); return; }
+    window.EC.post('/classes', { name: name }).then(function (r) {
+      if (!r || !r.ok) { say('建班失败：' + ((r && r.data && r.data.error) || '未知错误')); return; }
+      var c = (r.data && r.data.class) || {};
+      anaState.newOpen = false;
+      anaState.delAsk = '';
+      anaState.classId = c.id || '';
+      anaState.tag = '';
+      anaState.openId = 0;
+      anaData = null;
+      say('班级已创建，邀请码 ' + (c.code || ''));
+      addNotice('班级已创建', (c.name || name) + ' · 邀请码 ' + (c.code || ''));
+      loadAnalytics();
+    }, function () { say('建班失败，网络异常'); });
+  }
+
+  function anaDeleteClass(id) {
+    if (!id) return;
+    window.EC.del('/classes?id=' + encodeURIComponent(id)).then(function (r) {
+      if (!r || !r.ok) { say('删除失败：' + ((r && r.data && r.data.error) || '未知错误')); return; }
+      var nm = (r.data && r.data.name) || '班级';
+      var n = Number(r.data && r.data.removedMembers) || 0;
+      anaState.delAsk = '';
+      if (anaState.classId === id) anaState.classId = '';
+      anaState.tag = '';
+      anaState.openId = 0;
+      anaData = null;
+      say('已删除「' + nm + '」' + (n ? '，' + n + ' 名学生已移出' : ''));
+      addNotice('班级已删除', nm + (n ? ' · ' + n + ' 名学生已移出' : ''));
+      loadAnalytics();
+    }, function () { say('删除失败，网络异常'); });
   }
 
   function loadAnalytics() {
@@ -5274,10 +5360,36 @@
       anaState.classId = el.getAttribute('data-id') || '';
       anaState.tag = '';
       anaState.openId = 0;
+      anaState.delAsk = '';
       anaData = null;
       loadAnalytics();
       return;
     }
+    if (act === 'ana-new') {
+      anaState.newOpen = true;
+      anaState.delAsk = '';
+      renderAna();
+      var nin = document.getElementById('anaClsName');
+      if (nin) nin.focus();
+      return;
+    }
+    if (act === 'ana-new-cancel') { anaState.newOpen = false; renderAna(); return; }
+    if (act === 'ana-create') { anaCreateClass(); return; }
+    if (act === 'ana-del-class') {
+      anaState.delAsk = el.getAttribute('data-id') || '';
+      renderAna();
+      return;
+    }
+    if (act === 'ana-del-cancel') { anaState.delAsk = ''; renderAna(); return; }
+    if (act === 'ana-del-confirm') { anaDeleteClass(el.getAttribute('data-id') || ''); return; }
+    if (act === 'ana-copy-code') {
+      var ac = el.getAttribute('data-code') || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ac).then(function () { say('邀请码已复制：' + ac); }, function () { say('邀请码：' + ac); });
+      } else say('邀请码：' + ac);
+      return;
+    }
+    if (act === 'ana-open-board') { openPanel('insights'); return; }
     if (act === 'ana-tag') {
       var anaT = el.getAttribute('data-tag') || '';
       anaState.tag = (anaState.tag === anaT) ? '' : anaT;
