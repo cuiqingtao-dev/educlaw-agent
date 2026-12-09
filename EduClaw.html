@@ -5962,7 +5962,10 @@
       anaState.delAsk = '';
       renderAna();
       var nin = document.getElementById('anaClsName');
-      if (nin) nin.focus();
+      if (nin) {
+        nin.focus();
+        nin.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); anaCreateClass(); } });
+      }
       return;
     }
     if (act === 'ana-new-cancel') { anaState.newOpen = false; renderAna(); return; }
@@ -6604,6 +6607,17 @@
     $('[data-fx="title"]', wrap).textContent = f.title;
     $('[data-fx="sub"]', wrap).textContent = f.sub + ((u && u.name) ? ' · ' + u.name + '（' + (u.role || '') + '）' : ' · 未登录');
     formEl.innerHTML = f.form();
+    /* 输入框回车直接生成（下拉框/文本域不拦，文本域回车要能换行） */
+    if (!formEl.__enterBound) {
+      formEl.__enterBound = true;
+      formEl.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return;
+        var t = e.target;
+        if (!t || t.tagName !== 'INPUT') return;
+        e.preventDefault();
+        run();
+      });
+    }
     if (preset && typeof f.applyPreset === 'function') {
       try { f.applyPreset(preset); } catch (e) {}
     }
@@ -8063,6 +8077,19 @@
       var i = ui.wrap.querySelector('[data-tf]');
       if (i) i.focus();
     }, 200);
+    /* 输入章节/主题后直接按回车就执行，不用点按钮 */
+    if (!ui.bar.__enterBound) {
+      ui.bar.__enterBound = true;
+      ui.bar.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        var t = e.target;
+        if (!t || t.tagName !== 'INPUT') return;
+        e.preventDefault();
+        if (st.kind === 'tools') runTool();
+        else if (st.kind === 'ask') runAsk();
+        else if (st.kind === 'mind') runMind();
+      });
+    }
     /* 不需要填必填项的工具（统计 / 热点 / 答疑记录 / 资料库 / 三段式）直接出结果 */
     var needInput = !!(t && (t.fields || []).some(function (f) { return f.req; }));
     if (t && !needInput) setTimeout(function () { if (st.kind === 'tools' && st.toolId === t.id) runTool(); }, 260);
