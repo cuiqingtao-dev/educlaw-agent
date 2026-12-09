@@ -1223,6 +1223,19 @@
   .zx-stage-task b{font-size:12.5px;color:#332e3d}
   .zx-stage-task .zst-time{font-size:10px;color:#a099a8;margin-left:8px}
   .zx-report .md{font-size:12.5px}
+  /* 后端三段式编辑区 */
+  .zst-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+  .zst-h b{font-size:12.5px;color:#332e3d}
+  .zs-mini{padding:3px 9px;font-size:11px;border-radius:8px;margin-left:auto}
+  .zs-mini+.zs-mini{margin-left:0}
+  .zs-mini.danger{color:#b03a55;border-color:rgba(214,86,110,.35)}
+  .zx-ta{width:100%;font:inherit;font-size:12px;line-height:1.6;padding:8px 10px;border-radius:10px;
+    border:1px solid rgba(64,44,86,.12);background:#fbf9fd;color:#3a3446;resize:vertical;margin:2px 0 8px}
+  .zx-ta:focus{outline:none;border-color:rgba(139,115,201,.6);box-shadow:0 0 0 3px rgba(139,115,201,.12)}
+  .zst-editor{border-color:rgba(139,115,201,.35);background:#fcfaff}
+  html[data-theme="dark"] .zst-h b{color:#eae6f3}
+  html[data-theme="dark"] .zx-ta{background:#221d2f;border-color:rgba(255,255,255,.1);color:#ded9ea}
+  html[data-theme="dark"] .zst-editor{background:#2b2440;border-color:rgba(160,138,206,.4)}
   /* 随堂自测 */
   .zx-qz{border-radius:12px;background:#fff;border:1px solid rgba(64,44,86,.08);padding:11px 12px;margin-bottom:8px}
   .zx-qz.ok{border-color:rgba(76,154,114,.45);background:#f7fcf9}
@@ -7141,6 +7154,9 @@
     if (act === 'coachsend') { followCoach(); return; }
     if (act === 'quizsubmit') { submitQuiz(); return; }
     if (act === 'lessonpdf') { exportLessonPdf(); return; }
+    if (act === 'st-save') { stSave(); return; }
+    if (act === 'st-edit') { stEdit(el.getAttribute('data-chapter') || ''); return; }
+    if (act === 'st-del') { stDel(el.getAttribute('data-chapter') || ''); return; }
     if (act === 'quizpick') {
       if (st.graded) return;
       var qid = el.getAttribute('data-id');
@@ -7811,11 +7827,22 @@
       btn: '查看',
       run: function () { return api('/materials'); },
       render: R.materials },
-    { id: 'stagetasks', g: 't', label: '后端三段式', sub: '已同步到后端的章节任务',
-      fields: [],
-      btn: '查看',
-      run: function () { return api('/stage-tasks'); },
-      render: R.stagetasks }
+    { id: 'stagetasks', g: 't', label: '后端三段式', sub: '章节任务：生成草稿 / 编辑 / 保存 / 删除',
+      fields: [{ k: 'chapter', ph: '章节名，例如：矩阵分解（留空则只列出已有任务）' }],
+      btn: '生成草稿',
+      run: function (f) {
+        var chap = String((f && f.chapter) || ST.chapter || '').trim();
+        if (!chap) return api('/stage-tasks').catch(function (e) { ST.err = (e && e.message) || '网络异常'; return { tasks: [] }; });
+        ST.chapter = chap;
+        return api('/stage-tasks/generate', { chapter: chap, save: false }).then(function (d) {
+          ST.preview = (d && d.preview) || [];
+          ST.inclass = (d && d.inclass) || [];
+          ST.homework = (d && d.homework) || [];
+          ST.summary = (d && d.summary) || '';
+          return api('/stage-tasks');
+        }).catch(function (e) { ST.err = (e && e.message) || '网络异常'; return { tasks: [] }; });
+      },
+      render: function (d) { return stRender(d); } }
   ];
 
   function toolById(id) {
@@ -7953,6 +7980,115 @@
       if (sc === st) endWait();
       box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '调用失败') + '</p>';
     });
+  }
+
+  /* ---------- 后端三段式：章节输入 → 生成草稿 → 三段可编辑 → 保存 / 删除 ---------- */
+  var ST = { chapter: '', preview: [], inclass: [], homework: [], summary: '', list: null };
+
+  function stApiDel(path) { return req(path, { method: 'DELETE', timeout: 30000 }); }
+
+  function stRender(d) {
+    ST.list = (d && d.tasks) || [];
+    var tasks = ST.list;
+    function mini(label, act, cls, chap) {
+      return '<button class="zx-btn zs-mini' + (cls ? ' ' + cls : '') + '" data-zx="' + act + '"' +
+        (chap === undefined ? '' : ' data-chapter="' + esc(chap) + '"') + '>' + label + '</button>';
+    }
+    var list = tasks.length
+      ? tasks.map(function (t) {
+          return '<div class="zx-stage-task"><div class="zst-h"><b>' + esc(t.chapter || '') + '</b>' +
+            '<span class="zst-time">' + esc(t.updated_at || '') + '</span>' +
+            mini('编辑', 'st-edit', '', t.chapter) + mini('删除', 'st-del', 'danger', t.chapter) +
+            '</div>' +
+            ((t.preview || []).length ? secT('课前') + ulOf(t.preview) : '') +
+            ((t.inclass || []).length ? secT('课中') + ulOf(t.inclass) : '') +
+            ((t.homework || []).length ? secT('课后') + ulOf(t.homework) : '') +
+          '</div>';
+        }).join('')
+      : '<p class="fx-empty">后端还没有保存过三段式任务。上面填个章节名，点「生成草稿」就会出课前 / 课中 / 课后草稿。</p>';
+
+    function area(label, key) {
+      return '<label class="tri-lb">' + label + '（每行一条）</label>' +
+        '<textarea class="zx-ta" rows="4" data-st="' + key + '" placeholder="每行一条任务">' +
+        esc((ST[key] || []).join('\n')) + '</textarea>';
+    }
+    var editor = '<div class="zx-stage-task zst-editor">' +
+        '<div class="zst-h"><b>编辑：' + esc(ST.chapter || '（先填章节名，或点某一章的「编辑」）') + '</b>' +
+        mini('保存', 'st-save', 'primary') + '</div>' +
+        area('课前 / 预习', 'preview') + area('课中', 'inclass') + area('课后 / 作业', 'homework') +
+        (ST.summary ? '<p class="zx-src-line">草稿说明：' + esc(ST.summary) + '</p>' : '') +
+      '</div>';
+
+    return metaChips({}, [tasks.length + ' 个章节']) +
+      (ST.err ? '<p class="zx-warn">后端暂时连不上（' + esc(ST.err) + '）：可以先在这里手写三段任务，等后端恢复再保存。</p>' : '') +
+      list + editor + srcLine({});
+  }
+
+  function stCollect() {
+    var box = ui && ui.box;
+    function read(k) {
+      var el = box ? box.querySelector('[data-st="' + k + '"]') : null;
+      return el ? String(el.value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+    }
+    return { preview: read('preview'), inclass: read('inclass'), homework: read('homework') };
+  }
+
+  function stReload() {
+    return api('/stage-tasks').then(function (d) {
+      if (ui && ui.box) ui.box.innerHTML = stRender(d);
+      return d;
+    });
+  }
+
+  function stSave() {
+    var chap = String(ST.chapter || '').trim();
+    if (!chap) {
+      var inp = ui.wrap.querySelector('[data-tf="chapter"]');
+      chap = inp ? String(inp.value || '').trim() : '';
+    }
+    if (!chap) { say('先填章节名再保存'); return; }
+    ST.chapter = chap;
+    var v = stCollect();
+    if (!v.preview.length && !v.inclass.length && !v.homework.length) { say('三段都空着，先写几条或者点「生成草稿」'); return; }
+    var btn = ui.box.querySelector('[data-zx="st-save"]');
+    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    api('/stage-tasks', { chapter: chap, preview: v.preview, inclass: v.inclass, homework: v.homework }).then(function () {
+      say('已保存到后端：' + chap);
+      if (typeof window.__ecNotice === 'function') { try { window.__ecNotice('三段式已保存', chap); } catch (e) {} }
+      return stReload();
+    }).catch(function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+      ST.err = (e && e.message) || '网络异常';
+      say('保存失败：' + ST.err);
+    });
+  }
+
+  function stEdit(chapter) {
+    var t = (ST.list || []).filter(function (x) { return x.chapter === chapter; })[0];
+    ST.chapter = chapter || '';
+    ST.preview = (t && t.preview) || [];
+    ST.inclass = (t && t.inclass) || [];
+    ST.homework = (t && t.homework) || [];
+    ST.summary = '';
+    if (ui && ui.box) ui.box.innerHTML = stRender({ tasks: ST.list });
+    say('已载入「' + (chapter || '') + '」，改完点保存');
+  }
+
+  function stDel(chapter) {
+    if (!chapter) return;
+    if (ST.delAsk !== chapter) {
+      ST.delAsk = chapter;
+      say('再点一次「删除」就确认删除「' + chapter + '」');
+      var btn = ui.box.querySelector('[data-zx="st-del"][data-chapter="' + chapter + '"]');
+      if (btn) btn.textContent = '确认删除';
+      return;
+    }
+    ST.delAsk = '';
+    stApiDel('/stage-tasks/' + encodeURIComponent(chapter)).then(function () {
+      say('已删除：' + chapter);
+      if (ST.chapter === chapter) { ST.chapter = ''; ST.preview = []; ST.inclass = []; ST.homework = []; ST.summary = ''; }
+      return stReload();
+    }).catch(function (e) { say('删除失败：' + ((e && e.message) || '网络异常')); });
   }
 
   /* 教案导出 PDF（POST /lesson-plan/export，只排版不调模型） */
