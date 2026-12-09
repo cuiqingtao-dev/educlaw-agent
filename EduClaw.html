@@ -1991,7 +1991,7 @@
 
     <form class="composer" id="composer" autocomplete="off">
       <label for="task" style="position:absolute;left:-9999px">任务描述</label>
-      <textarea id="task" rows="1" placeholder="请输入任务，然后交给 EduClaw Agent"></textarea>
+      <textarea id="task" rows="1" placeholder="描述你要做的事，或直接说：生成教案：矩阵分解"></textarea>
 
       <div class="composer-bar">
         <div class="bar-left">
@@ -3911,6 +3911,18 @@
       try { localStorage.removeItem('educlaw.conv'); } catch (e) {}
     }
 
+    /* 意图优先：输入功能名 / 工具名时直接调工具，不被「模型就绪探测」挡掉 */
+    var hitEarly = detectIntent(text);
+    if (hitEarly) {
+      addMsg('user', text);
+      state.messages.push({ role: 'user', content: text });
+      task.value = '';
+      if (window.__ecSyncComposer) window.__ecSyncComposer();
+      if (titleEl.textContent === '新会话') titleEl.textContent = text.slice(0, 24);
+      runIntent(hitEarly, text);
+      return;
+    }
+
     if (!zxOn && window.EC && window.EC.offline) {
       addMsg('user', text);
       state.messages.push({ role: 'user', content: text });
@@ -4320,6 +4332,10 @@
 
   function detectIntent(text) {
     var t = String(text || '').trim();
+    /* 「把这个教案改 PDF 下载」这类只导出、不生成 */
+    if (/(导出|改成?|转成?|生成|输出|保存成?|下载).{0,6}(pdf)|(pdf).{0,6}(下载|导出)/i.test(t)) {
+      return { k: 'export', label: '导出 PDF' };
+    }
     if (!t || t.length > 80) return null;      /* 太长的当普通提问 */
     var role = curRole();
     for (var i = 0; i < INTENT_RULES.length; i++) {
@@ -4466,6 +4482,18 @@
   /* 把意图执行结果写进聊天（气泡样式与普通回答一致） */
   function runIntent(hit, text) {
     var target = addMsg('bot');
+    if (hit.k === 'export') {
+      /* 只提示点按钮，不重新生成教案 */
+      finishBot(target,
+        '### 导出 PDF\n' +
+        '导出不会重新生成教案：点「导出 PDF」按钮即可把**当前/上一次**的教案排成 PDF 下载。\n\n' +
+        '- 入口一：应用中心 → 教学工具 → **教案生成**（生成后结果底部有「导出 PDF」）\n' +
+        '- 入口二：直接说「生成教案：章节名」，生成后同样出现导出按钮\n\n' +
+        '> 导出用的是后端 `POST /lesson-plan/export`，只排版不调模型，1 秒返回。');
+      state.messages.push({ role: 'assistant', content: '导出 PDF 请点「导出 PDF」按钮（不会重新生成教案）' });
+      appendHistory(text, '导出 PDF 请点「导出 PDF」按钮，导出不会重新生成教案。', 'chat-tool');
+      return;
+    }
     setStreaming(true);
     var p;
     if (hit.k === 'feat') {
@@ -6287,7 +6315,7 @@
       form: function () {
         return '<div class="fx-f"><label>学科</label><input name="subject" placeholder="自己填，例如：语文 / 心理健康（可留空）" /></div>' +
           '<div class="fx-f"><label>' + gradeLabel() + '</label><select name="grade">' + gradeOptions() + '</select></div>' +
-          '<div class="fx-f"><label>课题</label><input name="topic" placeholder="例如：背影 / 一元二次方程" /></div>' +
+          '<div class="fx-f"><label>课题</label><input name="topic" placeholder="例如：矩阵分解 / 协同过滤 / 冷启动问题" /></div>' +
           '<div class="fx-f"><label>课时</label><select name="periods">' + opts(['1 课时', '2 课时', '3 课时', '大单元 4 课时'], '1 课时') + '</select></div>' +
           '<div class="fx-f"><label>课型</label><select name="type">' + opts(['新授课', '复习课', '习题课', '实验课', '公开课'], '新授课') + '</select></div>' +
           '<div class="fx-f"><label>学情与要求（可选）</label><textarea name="note" placeholder="例如：班级基础中等，需要分层作业；课堂只有 40 分钟"></textarea></div>' +
@@ -6296,7 +6324,7 @@
       },
       build: function (v) {
         var subj = String(v.subject || '').trim();
-        var hours = parseInt(String(v.periods || '1'), 10) || 1;
+        var hours = hoursOf(v.periods);   /* 「大单元 4 课时」也要取到 4 */
         var total = hours * 40;
         var lo = hours * 4, hi = hours * 6;
         return (subj ? '你是资深' + subj + '教师。' : '你是资深教师。') +
@@ -6328,7 +6356,7 @@
       topicLabel: '知识点',
       placeholder: '填好左边几项，点「生成导图」：会把知识点拆成分支结构，<b>直接画成思维导图</b>，也能一键复制成大纲去别的软件里用。',
       form: function () {
-        return '<div class="fx-f"><label>知识点 / 主题</label><input name="topic" placeholder="例如：光合作用 / 二次函数" /></div>' +
+        return '<div class="fx-f"><label>知识点 / 主题</label><input name="topic" placeholder="例如：协同过滤 / 用户相似度" /></div>' +
           '<div class="fx-f"><label>学科</label><select name="subject">' + opts(SUBJECTS, '生物') + '</select></div>' +
           '<div class="fx-f"><label>' + gradeLabel() + '</label><select name="grade">' + gradeOptions() + '</select></div>' +
           '<div class="fx-f"><label>一级分支数</label><select name="branches">' + opts(['3 个', '4 个', '5 个', '6 个'], '4 个') + '</select></div>' +
@@ -6412,7 +6440,7 @@
       convKey: 'ppt',
       placeholder: '填好主题和页数，点「生成 PPT」：先生成每页要点，然后自动打包成 .pptx，结果下方直接下载。',
       form: function () {
-        return '<div class="fx-f"><label>课件主题</label><input name="topic" placeholder="例如：光合作用 / 一元二次方程 / 背影" /></div>' +
+        return '<div class="fx-f"><label>课件主题</label><input name="topic" placeholder="例如：协同过滤 / 矩阵分解 / 推荐系统评价" /></div>' +
           '<div class="fx-f"><label>学科</label><input name="subject" placeholder="可留空" /></div>' +
           '<div class="fx-f"><label>' + gradeLabel() + '</label><select name="grade">' + gradeOptions() + '</select></div>' +
           '<div class="fx-f"><label>正文页数</label><select name="pages">' +
@@ -6752,7 +6780,7 @@
       /* 教案：合并教学过程列表、去模型自带序号、按课时校正时长 */
       if (active && active.feat === FEATURES.lesson) {
         try {
-          var hv = parseInt(String((fields() || {}).periods || '1'), 10) || 1;
+          var hv = hoursOf((fields() || {}).periods);
           fixLessonMarkup(mdEl, hv);
         } catch (e) {}
       }
@@ -6819,6 +6847,13 @@
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     say('已下载 ' + name);
+  }
+
+  /* 课时数解析：「1 课时」「大单元 4 课时」「4」都要拿到 1/4/4；取不到才回退 1 */
+  function hoursOf(src) {
+    var m = String(src == null ? '' : src).match(/\d+/);
+    var n = m ? Number(m[0]) : 0;
+    return (n >= 1 && n <= 8) ? n : 1;
   }
 
   /* ---------- 教案渲染后处理：合并有序列表 / 去模型自带编号 / 按课时校正分钟数 / 显示总时长 ---------- */
@@ -6899,6 +6934,7 @@
   /* 对外 */  window.__ecFeature = {
     open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; },
     fixLesson: fixLessonMarkup,
+    hoursOf: hoursOf,
     meta: function (k) {
       var f = FEATURES[k];
       if (!f) return null;
@@ -7355,7 +7391,7 @@
         '<select class="zx-input zx-sel" id="zxMode">' + ZX_MODES.map(function (m) {
           return '<option value="' + m.v + '"' + (zxMode() === m.v ? ' selected' : '') + '>' + m.label + '</option>';
         }).join('') + '</select>' +
-        '<input class="zx-input" id="zxAsk" placeholder="例如：栈和队列有什么区别？" />' +
+        '<input class="zx-input" id="zxAsk" placeholder="例如：协同过滤和基于内容的推荐有什么区别？" />' +
         '<button class="zx-btn primary" data-zx="ask">提问</button>';
       ui.box.innerHTML = '<p class="fx-empty">后端会自己判断这属于概念问答、习题讲解还是代码实验，' +
         '<b>通常要 10~30 秒</b>才出结果（不是流式，请稍等）。<br />' +
@@ -7374,7 +7410,7 @@
       ui.title.textContent = '智学助教 · 思维导图';
       ui.sub.textContent = '给个知识点，后端返回 Mermaid，这里直接画成图';
       ui.bar.innerHTML =
-        '<input class="zx-input" id="zxMind" placeholder="例如：线性表 / 二叉树 / 排序算法" />' +
+        '<input class="zx-input" id="zxMind" placeholder="例如：协同过滤 / 矩阵分解 / 冷启动" />' +
         '<button class="zx-btn primary" data-zx="mind">生成导图</button>';
       ui.box.innerHTML = '<p class="fx-empty">生成后可以看图形，也能展开 <b>Mermaid 源码</b> 复制到 mermaid.live 或 XMind。</p>';
       setTimeout(function () {
@@ -7720,6 +7756,7 @@
 
     lesson: function (d) {
       st.lesson = d;
+      try { localStorage.setItem('educlaw.lastLesson', JSON.stringify(d)); } catch (e) {}
       if (d.raw) {
         return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', '模型原文']) + preOf(d.raw);
       }
@@ -7857,23 +7894,23 @@
       run: function (f) { return api('/algorithm-steps', { algorithm: f.algorithm }); },
       render: R.steps },
     { id: 'wrong', g: 's', label: '错题精讲', sub: '错因 + 正确思路 + 同类练习',
-      fields: [{ k: 'question', ph: '做错的题目（可粘贴原题）', req: true },
+      fields: [{ k: 'question', ph: '例如：UserCF 和 ItemCF 的主要区别是什么？', req: true },
         { k: 'student_answer', ph: '你的答案（可空）' },
         { k: 'topic', ph: '所属知识点（可空）' }],
       run: function (f) { return api('/wrong-review', { question: f.question, student_answer: f.student_answer, topic: f.topic }); },
       render: R.wrong },
     { id: 'mnemonic', g: 's', label: '知识速记', sub: '口诀 + 联想 + 考试提示',
-      fields: [{ k: 'topic', ph: '要背的主题，例如：协同过滤', req: true }],
+      fields: [{ k: 'topic', ph: '要背的主题，例如：协同过滤 / 隐向量 / 冷启动', req: true }],
       run: function (f) { return api('/mnemonic', { topic: f.topic }); },
       render: R.mnemonic },
     { id: 'plan', g: 's', label: '复习计划', sub: '按天排的复习任务',
-      fields: [{ k: 'topics', type: 'list', ph: '复习主题，用顿号分隔（可空，后端按你的提问记录推断）' },
+      fields: [{ k: 'topics', type: 'list', ph: '例如：协同过滤、矩阵分解（可空，按你的提问记录推断）' },
         { k: 'days', type: 'num', v: 7, min: 1, max: 30 }],
       btn: '排计划',
       run: function (f) { return api('/study-plan', { topics: f.topics, days: f.days, session_id: session() }); },
       render: R.plan },
     { id: 'path', g: 's', label: '学习路径', sub: '先修 → 核心 → 进阶',
-      fields: [{ k: 'topic', ph: '要预习的章节或主题', req: true }],
+      fields: [{ k: 'topic', ph: '例如：协同过滤 / 矩阵分解', req: true }],
       run: function (f) { return api('/learning-path', { topic: f.topic, session_id: session() }); },
       render: R.path },
     { id: 'sreport', g: 's', label: '我的学情', sub: '掌握度 / 薄弱点 / 建议',
@@ -7882,7 +7919,7 @@
       run: function (f) { return api('/student-report', { session_id: session(), days: f.days }); },
       render: R.report },
     { id: 'coach', g: 's', label: '作业辅导', sub: '只给提示，不给完整答案',
-      fields: [{ k: 'question', ph: '作业题，或你卡住的那一步', req: true }],
+      fields: [{ k: 'question', ph: '例如：用 UserCF 预测用户 A 对物品 3 的评分，该怎么算？', req: true }],
       btn: '给提示',
       run: function (f) { return api('/homework-coach', { session_id: session(), question: f.question }); },
       render: R.coach },
@@ -7919,7 +7956,7 @@
       run: function (f) { return api('/hot-topics?days=' + f.days + '&top_n=' + f.top_n); },
       render: R.hot },
     { id: 'qarecords', g: 't', label: '答疑记录', sub: '按关键词查学生提问',
-      fields: [{ k: 'days', type: 'num', v: 7, min: 1, max: 365 }, { k: 'keyword', ph: '关键词（可空）' }],
+      fields: [{ k: 'days', type: 'num', v: 7, min: 1, max: 365 }, { k: 'keyword', ph: '关键词，例如：梯度 / 相似度（可空）' }],
       btn: '查询',
       run: function (f) {
         return api('/qa-records?days=' + f.days + '&limit=100' + (f.keyword ? '&keyword=' + encodeURIComponent(f.keyword) : ''));
@@ -7928,7 +7965,7 @@
     { id: 'reportgen', g: 't', label: '学情报告', sub: '按真实统计写 Markdown 报告',
       fields: [{ k: 'days', type: 'num', v: 7, min: 1, max: 365 },
         { k: 'class_name', ph: '班级名称（可空）' },
-        { k: 'extra', ph: '补充说明，例如：本周完成第三章小测（可空）' }],
+        { k: 'extra', ph: '例如：本周完成推荐算法章节小测（可空）' }],
       btn: '写报告',
       run: function (f) { return api('/report', { days: f.days, class_name: f.class_name, extra: f.extra }); },
       render: R.reportGen },
