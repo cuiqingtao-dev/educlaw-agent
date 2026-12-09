@@ -4615,13 +4615,9 @@
             '<span class="ph-tx"><b>' + (isT ? '老师专属工作台' : '学生专属学习台') + '</b>' +
             '<span>' + (who ? who + (meta ? ' · ' + meta : '') : '未登录 · 登录后显示专属功能') + '</span></span></div>';
 
-        /* 只保留真功能入口：老师=生成教案，学生=生成思维导图 */
+        /* 老师端不再单列「生成教案」入口：首页胶囊和聊天里说「生成教案」都能直达，这里只留工具 */
         var mainEntry = isT
-          ? '<p class="pn-label">教案</p>' +
-            '<button class="pn-entry" data-act="feature" data-feature="lesson">' +
-              '<b>生成教案</b>' +
-              '<span>填学科 / 年级 / 课题，直接出：教学目标 · 重难点 · 教学过程 · 分层作业 · 板书设计</span>' +
-            '</button>'
+          ? ''
           : '<p class="pn-label">思维导图</p>' +
             '<button class="pn-entry" data-act="feature" data-feature="mindmap">' +
               '<b>生成思维导图</b>' +
@@ -4682,7 +4678,9 @@
         }
 
         return hero + mainEntry + toolsHtml + zxHtml +
-          '<p class="pn-note">点「' + (isT ? '生成教案' : '生成思维导图') + '」会打开独立工作台；上面的学习/教学工具都走后端教材检索 + 知识图谱，生成类约 20~60 秒。</p>';
+          '<p class="pn-note">' + (isT
+            ? '上面的教学工具走智学助教后端的教材检索 + 知识图谱，生成类约 20~60 秒；要写教案在首页点「生成教案」，或在对话里直接说「生成教案：课题」。'
+            : '点「生成思维导图」会打开独立工作台；上面的学习工具都走后端教材检索 + 知识图谱，生成类约 20~60 秒。') + '</p>';
       }
     },
 
