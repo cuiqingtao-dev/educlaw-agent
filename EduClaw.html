@@ -4412,12 +4412,29 @@
     if (!slides.length) { say('没解析出每页内容，再生成一次试试'); return; }
     var btn = box.querySelector('[data-chatppt]');
     if (btn) { btn.disabled = true; btn.textContent = '正在打包…'; }
-    window.EC.post('/ppt', { title: title || '课件', slides: slides, theme: 'default' }).then(function (r) {
-      if (!r || !r.ok) { say('打包失败：' + ((r && r.data && r.data.error) || '未知错误')); if (btn) { btn.disabled = false; btn.textContent = '重试打包'; } return; }
-      var url = ((window.EC && window.EC.base) || window.EC_API_BASE || '') + '/api/ppt?id=' + encodeURIComponent(r.data.id);
-      if (btn) btn.outerHTML = '<a class="zx-btn primary" href="' + url + '" target="_blank" rel="noopener" download>下载 PPTX（' + (r.data.pages || slides.length) + ' 页）</a>';
+    function done(url, pages) {
+      if (btn) btn.outerHTML = '<a class="zx-btn primary" href="' + url + '" target="_blank" rel="noopener" download>下载 PPTX（' + pages + ' 页）</a>';
       say('PPTX 好了，点按钮下载');
-    }, function () { say('打包失败，网络异常'); if (btn) { btn.disabled = false; btn.textContent = '重试打包'; } });
+    }
+    function failed(msg) {
+      say('打包失败：' + msg);
+      if (btn) { btn.disabled = false; btn.textContent = '重试打包'; }
+    }
+    /* 优先走后端 /ppt/export：只排版不调模型，1 秒内返回，页面看到什么就导出什么 */
+    var zx = window.__ecZX;
+    var viaZx = (zx && typeof zx.api === 'function')
+      ? zx.api('/ppt/export', { topic: title || '课件', slides: slides }).then(function (r) {
+          if (!r || !r.url) throw new Error('后端没有返回下载地址');
+          done(zx.base() + r.url, slides.length);
+        })
+      : Promise.reject(new Error('no-zx'));
+    viaZx.catch(function () {
+      /* 后端不可用时回退到本地零依赖 pptx 打包 */
+      return window.EC.post('/ppt', { title: title || '课件', slides: slides, theme: 'default' }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.data && r.data.error) || '未知错误');
+        done(((window.EC && window.EC.base) || window.EC_API_BASE || '') + '/api/ppt?id=' + encodeURIComponent(r.data.id), r.data.pages || slides.length);
+      });
+    }).catch(function (e) { failed((e && e.message) || '网络异常'); });
   }
 
   /* 把意图执行结果写进聊天（气泡样式与普通回答一致） */
@@ -5596,6 +5613,7 @@
       '<div class="pn-actions">' +
         '<button class="pn-btn primary" data-act="tri-draft">按本班学情起草</button>' +
         '<button class="pn-btn" data-act="tri-save">保存</button>' +
+        '<button class="pn-btn" data-act="tri-ai" title="按后端教材生成课前 / 课中 / 课后草稿">后端草稿</button>' +
         '<button class="pn-btn" data-act="tri-push" title="把这一段的任务同步给智学助教后端（POST /stage-tasks）">同步到后端</button>' +
       '</div>' +
       '<div id="triNotice" class="pn-note">读取任务配置…</div>' +
@@ -5702,6 +5720,32 @@
       if (note) note.innerHTML = '已保存 · ' + total + ' 条任务';
     }, function () {
       if (note) note.innerHTML = '网络异常，没保存成功';
+    });
+  }
+
+  /* 按后端教材生成三段草稿（POST /stage-tasks/generate），回填三个卡片 */
+  function triAiDraft() {
+    var note = document.getElementById('triNotice');
+    var zx = window.__ecZX;
+    if (!zx || typeof zx.api !== 'function') { say('后端工具还没加载好，刷新页面再试'); return; }
+    var chapter = String(triState.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 40) || '未命名章节';
+    if (note) note.innerHTML = '正在让后端按教材生成三段草稿…（20~60 秒）';
+    zx.api('/stage-tasks/generate', { chapter: chapter, save: false }).then(function (d) {
+      var box = document.getElementById('triBox');
+      if (box && box.isConnected) {
+        box.innerHTML = triBody({
+          pre: { items: (d && d.preview) || [] },
+          in: { items: (d && d.inclass) || [] },
+          post: { items: (d && d.homework) || [] }
+        });
+      }
+      if (note) {
+        note.innerHTML = '后端草稿已回填（章节：' + anaA(chapter) + '），改完点「保存」；' +
+          (d && d.summary ? '<br />' + anaA(d.summary) : '');
+      }
+      say('后端草稿已回填');
+    }, function (e) {
+      if (note) note.innerHTML = '后端草稿失败：' + anaA((e && e.message) || '网络异常');
     });
   }
 
@@ -5915,6 +5959,7 @@
     if (act === 'tri-draft') { triDraft(); return; }
     if (act === 'tri-save') { triSave(); return; }
     if (act === 'tri-push') { triPush(); return; }
+    if (act === 'tri-ai') { triAiDraft(); return; }
     if (act === 'copy-code') {
       var cc = el.getAttribute('data-code') || '';
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -7095,6 +7140,7 @@
     if (act === 'toolrun') { runTool(); return; }
     if (act === 'coachsend') { followCoach(); return; }
     if (act === 'quizsubmit') { submitQuiz(); return; }
+    if (act === 'lessonpdf') { exportLessonPdf(); return; }
     if (act === 'quizpick') {
       if (st.graded) return;
       var qid = el.getAttribute('data-id');
@@ -7550,6 +7596,7 @@
     },
 
     lesson: function (d) {
+      st.lesson = d;
       if (d.raw) {
         return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', '模型原文']) + preOf(d.raw);
       }
@@ -7566,7 +7613,9 @@
         }).join('') + '</div>' : '') +
         (d.exercises && d.exercises.length ? secT('课堂练习') + ulOf(d.exercises) : '') +
         (d.homework && d.homework.length ? secT('作业') + ulOf(d.homework) : '') +
-        (d.references && d.references.length ? secT('参考资料') + ulOf(d.references) : '') + srcLine(d);
+        (d.references && d.references.length ? secT('参考资料') + ulOf(d.references) : '') + srcLine(d) +
+        (d.chapter ? '<div class="zx-actions"><button class="zx-btn primary" data-zx="lessonpdf">导出 PDF</button>' +
+          '<span class="fx-tip">按当前内容排版，1 秒生成，含页码</span></div>' : '');
     },
 
     ppt: function (d) {
@@ -7903,6 +7952,33 @@
       sc.busy = false;
       if (sc === st) endWait();
       box.innerHTML = '<p class="fx-empty fx-err">❌ ' + esc((e && e.message) || '调用失败') + '</p>';
+    });
+  }
+
+  /* 教案导出 PDF（POST /lesson-plan/export，只排版不调模型） */
+  function exportLessonPdf() {
+    var d = st.lesson;
+    if (!d || !d.chapter) { say('先生成教案再导出'); return; }
+    var btn = ui && ui.box ? ui.box.querySelector('[data-zx="lessonpdf"]') : null;
+    if (btn) { btn.disabled = true; btn.textContent = '正在导出…'; }
+    api('/lesson-plan/export', {
+      chapter: d.chapter,
+      class_hours: d.class_hours || 2,
+      objectives: d.objectives || {},
+      key_points: d.key_points || [],
+      difficulties: d.difficulties || [],
+      process: d.process || [],
+      exercises: d.exercises || [],
+      homework: d.homework || [],
+      references: d.references || []
+    }).then(function (r) {
+      var url = base() + ((r && r.url) || '');
+      if (btn) btn.outerHTML = '<a class="zx-btn primary" href="' + esc(url) + '" target="_blank" rel="noopener" download>下载 PDF</a>';
+      say('PDF 已生成，点按钮下载');
+      if (typeof window.__ecNotice === 'function') { try { window.__ecNotice('教案 PDF 已生成', (r && r.file_name) || ''); } catch (e) {} }
+    }, function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '重试导出 PDF'; }
+      say('导出失败：' + ((e && e.message) || '网络异常'));
     });
   }
 
