@@ -4288,7 +4288,7 @@
   var INTENT_RULES = [
     { k: 'feat', id: 'lesson', re: /(教案|教学设计|备课)/ },
     { k: 'feat', id: 'ppt', re: /(ppt|课件|幻灯片|演示文稿)/i },
-    { k: 'feat', id: 'mindmap', re: /(思维导图|导图|脑图|mindmap)/i },
+    { k: 'zx', id: 'mindmap', label: '导图生成', pk: 'topic', re: /(思维导图|导图|脑图|mindmap)/i },
     { k: 'zx', id: 'quiz', label: '随堂自测', pk: 'topic', re: /(随堂自测|自测|小测|出题|考考我)/ },
     { k: 'zx', id: 'prereq', label: '前置知识检测', pk: 'chapter', re: /(前置知识|前置检测|先修检测)/ },
     { k: 'zx', id: 'preview_card', label: '课前预习卡', pk: 'chapter', re: /(预习卡|预习卡片)/ },
@@ -4691,11 +4691,7 @@
         /* 老师端不再单列「生成教案」入口：首页胶囊和聊天里说「生成教案」都能直达，这里只留工具 */
         var mainEntry = isT
           ? ''
-          : '<p class="pn-label">思维导图</p>' +
-            '<button class="pn-entry" data-act="feature" data-feature="mindmap">' +
-              '<b>生成思维导图</b>' +
-              '<span>填一个知识点，直接画成分支配色的结构图，还能导出大纲文本</span>' +
-            '</button>';
+          : '';   /* 学生端也去掉旧入口，改成下面的工具 tile（和老师端一致） */
 
         function zxTile(name, sub, icon, key) {
           return '<button class="pn-tile zx-tile" data-act="zx" data-zx="' + key + '">' +
@@ -4708,6 +4704,7 @@
         /* 后端接口新增的一批工具：学生端 12 个、教师端 9 个，都收进同一个工具台 */
         var studentTools = '<p class="pn-label">学习工具（智学助教后端）</p>' +
           '<div class="pn-grid">' +
+            toolTile('导图生成', 'Mermaid 结构图', 'mindmap') +
             toolTile('随堂自测', '出题 → 作答 → 判分', 'quiz') +
             toolTile('前置知识检测', '先测先修概念', 'prereq') +
             toolTile('课前预习卡', '概念 + 一句话解释', 'preview_card') +
@@ -6887,6 +6884,23 @@
         }
       });
     });
+
+    /* 同一组「标题式」列表跨过中间的项目符号列表也算一组：如每题都以「选择题：」开头，
+       用 start 让它们按 1、2、3 连续编号，不再每题都是 1 */
+    var ols = [].slice.call(root.querySelectorAll('ol'));
+    var runStart = 0, prevHead = null;
+    ols.forEach(function (ol) {
+      var first = ol.querySelector('li');
+      var head = first ? String(first.textContent || '').replace(/\s+/g, '').slice(0, 6) : '';
+      if (head && prevHead !== null && head === prevHead) {
+        ol.setAttribute('start', String(runStart + 1));
+        runStart += ol.children.length;
+      } else {
+        ol.removeAttribute('start');
+        runStart = ol.children.length;
+      }
+      prevHead = head || null;
+    });
   }
 
   /* 全局可用的列表规范化（聊天、智学浮层、工作台都调它） */
@@ -7923,6 +7937,21 @@
   /* ---------- 工具表 ---------- */
   var TOOLS = [
     /* 学生端 */
+    { id: 'mindmap', g: 's', label: '导图生成', sub: '后端返回 Mermaid，这里直接画成图',
+      fields: [{ k: 'topic', ph: '例如：协同过滤 / 矩阵分解', req: true }],
+      run: function (f) { return api('/mindmap', { topic: f.topic, session_id: session() }); },
+      render: function (d) {
+        var mm = (d && d.mermaid) || '';
+        var tree = treeFromMermaid(mm);
+        var html = metaChips(d, [d.topic ? '主题 ' + d.topic : '']);
+        if (tree && window.__ecMind && typeof window.__ecMind.render === 'function') {
+          html += '<div class="zx-mm">' + window.__ecMind.render(tree) + '</div>';
+        } else {
+          html += '<p class="fx-empty">后端返回的 Mermaid 没能解析成图，下面是源码。</p>';
+        }
+        html += '<details class="zx-src"><summary>查看 Mermaid 源码（可贴到 mermaid.live）</summary><pre>' + esc(mm) + '</pre></details>';
+        return html;
+      } },
     { id: 'quiz', g: 's', label: '随堂自测', sub: '出题 → 作答 → 判分解析',
       fields: [{ k: 'topic', ph: '自测主题，例如：协同过滤', req: true }, { k: 'count', type: 'num', v: 3, min: 1, max: 10 }],
       btn: '出题',
