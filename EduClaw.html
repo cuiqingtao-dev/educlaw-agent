@@ -1223,6 +1223,12 @@
   .zx-stage-task b{font-size:12.5px;color:#332e3d}
   .zx-stage-task .zst-time{font-size:10px;color:#a099a8;margin-left:8px}
   .zx-report .md{font-size:12.5px}
+  /* 教案总时长状态行 */
+  .lesson-time{margin:0 0 10px;padding:7px 11px;border-radius:10px;font-size:11.5px;
+    background:rgba(76,154,114,.1);color:#2f7351;border:1px solid rgba(76,154,114,.25)}
+  .lesson-time.bad{background:rgba(214,86,110,.1);color:#b03a55;border-color:rgba(214,86,110,.3)}
+  html[data-theme="dark"] .lesson-time{background:rgba(76,154,114,.16);color:#9fe0c0;border-color:rgba(76,154,114,.3)}
+  html[data-theme="dark"] .lesson-time.bad{background:rgba(214,86,110,.16);color:#f2a6b5;border-color:rgba(214,86,110,.32)}
   /* 后端三段式编辑区 */
   .zst-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
   .zst-h b{font-size:12.5px;color:#332e3d}
@@ -4396,6 +4402,9 @@
         }
       }
       finishBot(target, out);
+      if (hit.id === 'lesson' && window.__ecFeature && window.__ecFeature.fixLesson) {
+        try { window.__ecFeature.fixLesson(target.mdEl, parseInt(String((hit.params || {}).periods || '1'), 10) || 1); } catch (e) {}
+      }
       if (hit.id === 'ppt') {
         target.mdEl.insertAdjacentHTML('beforeend',
           '<div class="zx-actions"><button class="zx-btn primary" data-chatppt="1">打包成 .pptx 并下载</button>' +
@@ -6279,17 +6288,25 @@
       },
       build: function (v) {
         var subj = String(v.subject || '').trim();
+        var hours = parseInt(String(v.periods || '1'), 10) || 1;
+        var total = hours * 40;
+        var lo = hours * 4, hi = hours * 6;
         return (subj ? '你是资深' + subj + '教师。' : '你是资深教师。') +
           '请为' + v.grade + '学生写一份可直接使用的「' + v.type + '」教案。\n' +
-          '课题：《' + v.topic + '》；课时：' + v.periods + '。' +
+          '课题：《' + v.topic + '》；课时：' + hours + ' 课时，每课时 40 分钟，合计 ' + total + ' 分钟。' +
           (v.note ? '\n补充要求：' + v.note : '') + '\n\n' +
           '输出要求（严格遵守）：\n' +
           '1. 只输出 Markdown 正文，不要任何开场白、结束语，不要说自己是 AI；\n' +
           '2. 用 ## 二级标题分节，依次是：教学目标、教学重难点、教学准备、教学过程、分层作业、板书设计；\n' +
-          '3. 「教学过程」用有序列表，每一步都写清【教师活动】【学生活动】，并标注分钟数，总时长与课时匹配；\n' +
-          '4. 「分层作业」分 A 基础 / B 提高 / C 拓展 三档，每档 1-2 题；\n' +
-          '5. 全文 700-1000 字，条目化短句，不要长段落；\n' +
-          '6. 不要用 ``` 代码块包裹整篇内容。';
+          '3. 「教学过程」必须是**同一个**有序列表（每项之间不要空行、不要把列表拆成几段）；每一项都写清【教师活动】【学生活动】；\n' +
+          '4. 教学过程的环节数为 ' + lo + '～' + hi + ' 个（课时越多环节越多，不能只写 4~5 个）；\n' +
+          '5. 每个环节末尾标注分钟数，写法固定为「（N 分钟）」，所有环节分钟数合计必须严格等于 ' + total + ' 分钟；\n' +
+          '6. 课堂导入不超过 5 分钟，课堂小结不超过 5 分钟；' +
+          (hours >= 2 ? hours + ' 课时请按「第一课时 / 第二课时…」分段，每段内部单独合计时间；\n' : '\n') +
+          '7. 每一行开头不要写编号（不要写「1.」「2、」这类序号），序号由页面自动生成；\n' +
+          '8. 「分层作业」分 A 基础 / B 提高 / C 拓展 三档，每档 1-2 题；\n' +
+          '9. 全文 700-' + (1000 + (hours - 1) * 400) + ' 字，条目化短句，不要长段落；\n' +
+          '10. 不要用 ``` 代码块包裹整篇内容。';
       }
     },
 
@@ -6724,6 +6741,13 @@
     } else {
       mdEl.innerHTML = mdToHtml(raw);
       mdEl.scrollTop = 0;
+      /* 教案：合并教学过程列表、去模型自带序号、按课时校正时长 */
+      if (active && active.feat === FEATURES.lesson) {
+        try {
+          var hv = parseInt(String((fields() || {}).periods || '1'), 10) || 1;
+          fixLessonMarkup(mdEl, hv);
+        } catch (e) {}
+      }
     }
     /* 生成后处理：例如 PPT 要把大纲打包成 .pptx 并给出下载按钮 */
     if (typeof active.feat.postProcess === 'function') {
@@ -6789,9 +6813,84 @@
     say('已下载 ' + name);
   }
 
-  /* 对外 */
-  window.__ecFeature = {
+  /* ---------- 教案渲染后处理：合并有序列表 / 去模型自带编号 / 按课时校正分钟数 / 显示总时长 ---------- */
+  function fixLessonMarkup(root, hours) {
+    if (!root) return null;
+    var h = Number(hours) || 0;
+    var expected = h ? h * 40 : 0;
+
+    /* ① 去掉列表项行首的「1.」「3、」「14．」这类模型自带编号 */
+    [].forEach.call(root.querySelectorAll('li'), function (li) {
+      var w = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, null);
+      var node = w.nextNode();
+      if (node && node.nodeValue) node.nodeValue = node.nodeValue.replace(/^\s*\d+\s*[、.．)）]\s*/, '');
+    });
+
+    /* ② 合并相邻的列表（否则每个列表都从 1 重新编号） */
+    function merge(tag) {
+      [].forEach.call(root.querySelectorAll(tag), function (cur) {
+        var next = cur.nextElementSibling;
+        while (next && next.tagName === tag) {
+          while (next.firstElementChild) cur.appendChild(next.firstElementChild);
+          var dead = next;
+          next = next.nextElementSibling;
+          if (dead.parentNode) dead.parentNode.removeChild(dead);
+        }
+      });
+    }
+    merge('OL');
+    merge('UL');
+
+    /* ③ 找「教学过程」这一节的环节，读分钟数 → 按比例校正到 课时×40 */
+    var heads = [].slice.call(root.querySelectorAll('h1,h2,h3,h4'));
+    var secStart = null, secEnd = null;
+    heads.forEach(function (hd, i) {
+      if (/教学过程/.test(hd.textContent || '')) { secStart = hd; secEnd = heads[i + 1] || null; }
+    });
+    var lis = [];
+    if (secStart) {
+      var cur = secStart.nextElementSibling;
+      while (cur && cur !== secEnd) {
+        if (cur.tagName === 'LI') lis.push(cur);
+        [].forEach.call(cur.querySelectorAll ? cur.querySelectorAll('li') : [], function (x) { lis.push(x); });
+        cur = cur.nextElementSibling;
+      }
+    }
+    if (!lis.length) lis = [].slice.call(root.querySelectorAll('ol > li'));
+
+    var mins = lis.map(function (li) {
+      var m = String(li.textContent || '').match(/(\d+)\s*分钟/);
+      return m ? Number(m[1]) : 0;
+    });
+    var sum = mins.reduce(function (a, b) { return a + b; }, 0);
+    var adjusted = false;
+    if (expected && sum && sum !== expected) {
+      var exact = mins.map(function (v) { return v * expected / sum; });
+      var base = exact.map(function (v) { return Math.floor(v); });
+      var rest = expected - base.reduce(function (a, b) { return a + b; }, 0);
+      var order = exact.map(function (v, i) { return { i: i, frac: v - base[i] }; }).sort(function (a, b) { return b.frac - a.frac; });
+      for (var k = 0; k < rest; k++) base[order[k % order.length].i] += 1;
+      lis.forEach(function (li, i) {
+        if (typeof base[i] === 'number') li.innerHTML = li.innerHTML.replace(/\d+\s*分钟/, base[i] + ' 分钟');
+      });
+      adjusted = true;
+      sum = expected;
+    }
+
+    /* ④ 顶部状态行 */
+    if (expected) {
+      var badge = document.createElement('p');
+      badge.className = 'lesson-time' + (sum === expected ? '' : ' bad');
+      badge.textContent = '总时长：' + sum + ' / ' + expected + ' 分钟' +
+        (adjusted ? '（原稿与课时不符，已按课时等比校正）' : '（与课时一致）');
+      root.insertBefore(badge, root.firstChild);
+    }
+    return { count: lis.length, total: sum, expected: expected, adjusted: adjusted };
+  }
+
+  /* 对外 */  window.__ecFeature = {
     open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; },
+    fixLesson: fixLessonMarkup,
     meta: function (k) {
       var f = FEATURES[k];
       if (!f) return null;
@@ -7617,7 +7716,10 @@
         return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', '模型原文']) + preOf(d.raw);
       }
       var o = d.objectives || {};
-      return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', d.class_hours ? d.class_hours + ' 课时' : '']) +
+      var tm = (d.total_minutes === undefined || d.total_minutes === null) ? '' : d.total_minutes;
+      var em2 = (d.expected_minutes === undefined || d.expected_minutes === null) ? '' : d.expected_minutes;
+      var timeLine = em2 === '' ? '' : ('<p class="lesson-time' + (Number(tm) === Number(em2) ? '' : ' bad') + '">总时长：' + tm + ' / ' + em2 + ' 分钟' + (d.time_adjusted ? '（已按课时校正）' : '') + '</p>');
+      return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', d.class_hours ? d.class_hours + ' 课时' : '']) + timeLine +
         (o.knowledge && o.knowledge.length ? secT('知识目标') + ulOf(o.knowledge) : '') +
         (o.ability && o.ability.length ? secT('能力目标') + ulOf(o.ability) : '') +
         (o.quality && o.quality.length ? secT('素养目标') + ulOf(o.quality) : '') +
@@ -7625,7 +7727,7 @@
         (d.difficulties && d.difficulties.length ? secT('教学难点') + ulOf(d.difficulties) : '') +
         ((d.process || []).length ? secT('教学过程') + '<div class="zx-steps">' + d.process.map(function (p) {
           return '<div class="zx-step"><span class="zs-i">' + esc(p.minutes || '') + '</span>' +
-            '<span class="zs-tx"><b>' + esc(p.stage || '') + '</b><span>' + esc(p.content || '') + '</span></span></div>';
+            '<span class="zs-tx"><b>' + esc(String(p.stage || '').replace(/^\s*\d+\s*[、.．)）]\s*/, '')) + '</b><span>' + esc(p.content || '') + '</span></span></div>';
         }).join('') + '</div>' : '') +
         (d.exercises && d.exercises.length ? secT('课堂练习') + ulOf(d.exercises) : '') +
         (d.homework && d.homework.length ? secT('作业') + ulOf(d.homework) : '') +
@@ -8109,8 +8211,23 @@
       references: d.references || []
     }).then(function (r) {
       var url = base() + ((r && r.url) || '');
-      if (btn) btn.outerHTML = '<a class="zx-btn primary" href="' + esc(url) + '" target="_blank" rel="noopener" download>下载 PDF</a>';
-      say('PDF 已生成，点按钮下载');
+      var name = (r && r.file_name) || '教案.pdf';
+      /* 只调导出接口不会真的落盘：取回二进制再用 Blob 触发浏览器下载 */
+      return fetch(url, { headers: { 'ngrok-skip-browser-warning': 'true' } }).then(function (res) {
+        if (!res.ok) throw new Error('PDF 下载失败：HTTP ' + res.status);
+        return res.blob();
+      }).then(function (blob) {
+        var objUrl = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = objUrl;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1500);
+        if (btn) { btn.disabled = false; btn.textContent = '再下载一次 PDF'; }
+        say('PDF 已开始下载：' + name);
+      });
       if (typeof window.__ecNotice === 'function') { try { window.__ecNotice('教案 PDF 已生成', (r && r.file_name) || ''); } catch (e) {} }
     }, function (e) {
       if (btn) { btn.disabled = false; btn.textContent = '重试导出 PDF'; }
