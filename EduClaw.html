@@ -2109,6 +2109,8 @@
     if (chip.hasAttribute('data-lesson')) {
       /* 生成教案：直接打开教案工作台 */
       chip.addEventListener('click', function () {
+        /* 改走后端 POST /lesson-plan：和应用中心「教学工具 → 教案生成」是同一个页面 */
+        if (window.__ecZX && typeof window.__ecZX.openTool === 'function') { window.__ecZX.openTool('lessonplan'); return; }
         if (window.__ecFeature && typeof window.__ecFeature.open === 'function') { window.__ecFeature.open('lesson'); return; }
         say('教案功能还没加载好，刷新页面再试');
       });
@@ -2117,6 +2119,8 @@
     if (chip.hasAttribute('data-ppt')) {
       /* 生成 PPT：直接打开 PPT 工作台 */
       chip.addEventListener('click', function () {
+        /* 改走后端 POST /ppt：和应用中心「教学工具 → 课件 PPT」是同一个页面 */
+        if (window.__ecZX && typeof window.__ecZX.openTool === 'function') { window.__ecZX.openTool('pptgen'); return; }
         if (window.__ecFeature && typeof window.__ecFeature.open === 'function') { window.__ecFeature.open('ppt'); return; }
         say('PPT 功能还没加载好，刷新页面再试');
       });
@@ -5838,7 +5842,11 @@
       say('后端地址已更新');
       return;
     }
-    if (act === 'feature') {
+    if (act === 'feature') {   /* 教案/PPT 统一走后端工具台，和首页胶囊一致 */
+      var fk = el.getAttribute('data-feature');
+      if ((fk === 'lesson' || fk === 'ppt') && window.__ecZX && typeof window.__ecZX.openTool === 'function') {
+        closePanel(); window.__ecZX.openTool(fk === 'lesson' ? 'lessonplan' : 'pptgen'); return;
+      }
       var fk = el.getAttribute('data-feature');
       closePanel();
       if (window.__ecFeature && typeof window.__ecFeature.open === 'function') window.__ecFeature.open(fk);
