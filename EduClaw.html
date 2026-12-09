@@ -3564,6 +3564,7 @@
 
   function finishBot(target, text) {
     target.mdEl.innerHTML = renderMarkdown(text || '（没有内容）');
+    if (window.__ecNormLists) { try { window.__ecNormLists(target.mdEl); } catch (e) {} }
     target.el.dataset.content = text || '';
     var tools = target.el.querySelector('.msg-tools');
     if (tools) tools.classList.add('always');
@@ -3671,6 +3672,7 @@
       lastPaint = now;
       if (full) stopTicker();
       target.mdEl.innerHTML = full ? renderMarkdown(full) : target.mdEl.innerHTML;
+      if (full && window.__ecNormLists) { try { window.__ecNormLists(target.mdEl); } catch (e) {} }
       scrollBottom();
     }
 
@@ -6791,6 +6793,7 @@
     } else {
       mdEl.innerHTML = mdToHtml(raw);
       mdEl.scrollTop = 0;
+      if (normalizeLists) normalizeLists(mdEl);
       /* 教案：合并教学过程列表、去模型自带序号、按课时校正时长 */
       if (active && active.feat === FEATURES.lesson) {
         try {
@@ -6862,6 +6865,32 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     say('已下载 ' + name);
   }
+
+  /* 通用规范化：把「被空行切碎的多个列表」合并成一个，并去掉条目行首的 1. / 3、 编号 */
+  function normalizeLists(root) {
+    if (!root) return;
+    [].forEach.call(root.querySelectorAll('ol > li, ul > li'), function (li) {
+      var parent = li.parentNode;
+      if (!parent || parent.tagName !== 'OL') return;   /* 只有 OL 才是浏览器自动编号，才需要去掉文本编号 */
+      var w = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, null);
+      var node = w.nextNode();
+      if (node && node.nodeValue) node.nodeValue = node.nodeValue.replace(/^\s*\d+\s*[、.．)）]\s*/, '');
+    });
+    ['OL', 'UL'].forEach(function (tag) {
+      [].forEach.call(root.querySelectorAll(tag), function (cur) {
+        var next = cur.nextElementSibling;
+        while (next && next.tagName === tag) {
+          while (next.firstElementChild) cur.appendChild(next.firstElementChild);
+          var dead = next;
+          next = next.nextElementSibling;
+          if (dead.parentNode) dead.parentNode.removeChild(dead);
+        }
+      });
+    });
+  }
+
+  /* 全局可用的列表规范化（聊天、智学浮层、工作台都调它） */
+  window.__ecNormLists = normalizeLists;
 
   /* 课时数解析：「1 课时」「大单元 4 课时」「4」都要拿到 1/4/4；取不到才回退 1 */
   function hoursOf(src) {
@@ -6948,6 +6977,7 @@
   /* 对外 */  window.__ecFeature = {
     open: openFx, close: closeFx, has: function (k) { return !!FEATURES[k]; },
     fixLesson: fixLessonMarkup,
+    normLists: normalizeLists,
     hoursOf: hoursOf,
     meta: function (k) {
       var f = FEATURES[k];
@@ -6987,8 +7017,16 @@
     });
   }
   function md(src) {
-    if (window.__ecMind && typeof window.__ecMind.md === 'function') return window.__ecMind.md(src);
-    return '<pre style="white-space:pre-wrap">' + esc(src) + '</pre>';
+    var html = (window.__ecMind && typeof window.__ecMind.md === 'function')
+      ? window.__ecMind.md(src)
+      : '<pre style="white-space:pre-wrap">' + esc(src) + '</pre>';
+    /* 有序列表统一连续编号（后端文本里的 1. 1. 1. 会被合并成 1.2.3.） */
+    try {
+      var box = document.createElement('div');
+      box.innerHTML = html;
+      if (window.__ecNormLists) window.__ecNormLists(box);
+      return box.innerHTML;
+    } catch (e) { return html; }
   }
   function read(k) { try { return localStorage.getItem(K[k]); } catch (e) { return null; } }
   function write(k, v) {
