@@ -1230,6 +1230,15 @@
   html[data-theme="dark"] .lesson-time{background:rgba(76,154,114,.16);color:#9fe0c0;border-color:rgba(76,154,114,.3)}
   html[data-theme="dark"] .lesson-time.bad{background:rgba(214,86,110,.16);color:#f2a6b5;border-color:rgba(214,86,110,.32)}
   /* 后端三段式编辑区 */
+  .work-row{display:flex;align-items:center;gap:7px}
+  .work-row .rw-kind{flex:0 0 auto;font-size:9.5px;padding:1px 7px;border-radius:20px;
+    background:rgba(139,115,201,.14);color:#5a4693}
+  .work-row .pn-btn{flex:0 0 auto;padding:4px 9px;font-size:11px}
+  .work-row .r-tx{flex:1;min-width:0}
+  .work-row .r-tx b{font-size:12px;color:#332e3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .work-row .r-tx span{font-size:10px;color:#a099a8}
+  html[data-theme="dark"] .work-row .rw-kind{background:rgba(160,138,206,.2);color:#cfc0f2}
+  html[data-theme="dark"] .work-row .r-tx b{color:#eae6f3}
   .zst-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
   .zst-h b{font-size:12.5px;color:#332e3d}
   .zs-mini{padding:3px 9px;font-size:11px;border-radius:8px;margin-left:auto}
@@ -4801,7 +4810,22 @@
             '<span class="tag now">去登录</span></div>' + zxHtml;
         }
 
-        return hero + mainEntry + toolsHtml + zxHtml +
+        /* 我的成果：历次生成的教案 / 课件，可回看与单独导出 */
+        var works = (window.__ecZX && typeof window.__ecZX.listWorks === 'function') ? window.__ecZX.listWorks() : [];
+        var worksHtml = '<p class="pn-label">我的成果 · ' + works.length + ' 份</p>' +
+          (works.length
+            ? works.slice(0, 12).map(function (w) {
+                var lb = w.kind === 'ppt' ? '课件' : '教案';
+                return '<div class="pn-row work-row">' +
+                  '<span class="rw-kind">' + lb + '</span>' +
+                  '<span class="r-tx"><b>' + esc2(w.title) + '</b><span>' + relTime(w.at) + '</span></span>' +
+                  '<button class="pn-btn" data-act="work-export" data-id="' + esc2(w.id) + '">导出</button>' +
+                  '<button class="row-del" data-act="work-del" data-id="' + esc2(w.id) + '" title="删除这份成果">✕</button>' +
+                '</div>';
+              }).join('')
+            : '<p class="pn-note">还没有成果。生成教案或课件后会自动存在这里，随时能导出。</p>');
+
+        return hero + mainEntry + worksHtml + toolsHtml + zxHtml +
           '<p class="pn-note">' + (isT
             ? '上面的教学工具走智学助教后端的教材检索 + 知识图谱，生成类约 20~60 秒；要写教案在首页点「生成教案」，或在对话里直接说「生成教案：课题」。'
             : '点「生成思维导图」会打开独立工作台；上面的学习工具都走后端教材检索 + 知识图谱，生成类约 20~60 秒。') + '</p>';
@@ -6038,6 +6062,23 @@
       return;
     }
     if (act === 'ana-open-board') { openPanel('insights'); return; }
+    if (act === 'work-export') {
+      var wid = el.getAttribute('data-id') || '';
+      if (!window.__ecZX || typeof window.__ecZX.exportWork !== 'function') { say('导出模块还没加载好'); return; }
+      say('正在导出…');
+      window.__ecZX.exportWork(wid).then(function () { say('已开始下载'); },
+        function (e) { say('导出失败：' + ((e && e.message) || '网络异常')); });
+      return;
+    }
+    if (act === 'work-del') {
+      var wid2 = el.getAttribute('data-id') || '';
+      if (window.__ecZX && typeof window.__ecZX.deleteWork === 'function') {
+        window.__ecZX.deleteWork(wid2);
+        say('已删除这份成果');
+        openPanel('apps');
+      }
+      return;
+    }
     if (act === 'ana-zx-stats') { closePanel(); window.__ecZX && window.__ecZX.openTool('tstats'); return; }
     if (act === 'ana-zx-hot') { closePanel(); window.__ecZX && window.__ecZX.openTool('hot'); return; }
     if (act === 'ana-zx-report') { closePanel(); window.__ecZX && window.__ecZX.openTool('reportgen'); return; }
@@ -8433,6 +8474,47 @@
   var MEM_KEY = 'educlaw.mem.';
   function remember(kind, data) {
     try { localStorage.setItem(MEM_KEY + kind, JSON.stringify({ at: Date.now(), data: data })); } catch (e) {}
+    try { pushWork(kind, data); } catch (e) {}
+  }
+
+  /* ---------- 我的成果：历次生成的教案 / 课件都留档，可回看、可单独导出 ---------- */
+  var WORK_KEY = 'educlaw.works';
+  var WORK_LABEL = { lesson: '教案', ppt: '课件', map: '导图' };
+  function listWorks() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(WORK_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveWorks(arr) {
+    try { localStorage.setItem(WORK_KEY, JSON.stringify((arr || []).slice(0, 60))); } catch (e) {}
+  }
+  function pushWork(kind, data) {
+    if (!data) return;
+    var title = kind === 'ppt' ? (data.topic || '课件') : (data.chapter || '教案');
+    if (!title) return;
+    var arr = listWorks();
+    /* 同类型同名视为同一份，更新而不是新增 */
+    arr = arr.filter(function (w) { return !(w.kind === kind && w.title === title); });
+    arr.unshift({ id: 'w_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7), kind: kind, title: String(title).slice(0, 40), at: Date.now(), data: data });
+    saveWorks(arr);
+  }
+  function deleteWork(id) {
+    saveWorks(listWorks().filter(function (w) { return w.id !== id; }));
+  }
+  function exportWork(id) {
+    var w = listWorks().filter(function (x) { return x.id === id; })[0];
+    if (!w) return Promise.reject(new Error('没有这条成果'));
+    if (w.kind === 'ppt') {
+      return api('/ppt/export', { topic: w.title, slides: (w.data && w.data.slides) || [] })
+        .then(function (r) { return downloadFromUrl(r.url, r.file_name); });
+    }
+    var d = w.data || {};
+    return api('/lesson-plan/export', {
+      chapter: d.chapter, class_hours: d.class_hours || 1,
+      objectives: d.objectives || {}, key_points: d.key_points || [], difficulties: d.difficulties || [],
+      process: d.process || [], exercises: d.exercises || [], homework: d.homework || [], references: d.references || []
+    }).then(function (r) { return downloadFromUrl(r.url, r.file_name); });
   }
   function recall(kind) {
     try {
@@ -8649,6 +8731,7 @@
     renderToolInto: runToolInto, bindToolActions: bindToolActions,
     routeAgent: routeAgent, runRoute: runRoute, downloadFromUrl: downloadFromUrl,
     remember: remember, recall: recall, memorySummary: memorySummary, exportFromMemory: exportFromMemory,
+    listWorks: listWorks, deleteWork: deleteWork, exportWork: exportWork,
     pushStageTask: pushStageTask, uploadMaterial: uploadMaterial, materialJob: materialJob,
     chat: chat, mindmap: mindmap, image: sendImage, reset: reset, health: health,
     enabled: enabled, setEngine: setEngine,
