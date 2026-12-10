@@ -4486,7 +4486,8 @@
   function runIntent(hit, text) {
     var target = addMsg('bot');
     /* 统一意图路由：交给后端 POST /agent/route 识别并执行；后端不通时回退本地工具 */
-    if (!routeOff && (hit.k === 'zx' || hit.k === 'export') && window.__ecZX && typeof window.__ecZX.runRoute === 'function') {
+    /* 导出类先走本地记忆（后端不记得我们本地生成的教案），其余功能类交后端统一路由 */
+    if (!routeOff && hit.k === 'zx' && window.__ecZX && typeof window.__ecZX.runRoute === 'function') {
       setStreaming(true);
       target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在识别意图并执行…<em>0s</em></p>';
       var rt0 = Date.now();
@@ -4511,15 +4512,42 @@
       return;
     }
     if (hit.k === 'export') {
-      /* 只提示点按钮，不重新生成教案 */
+      /* 先翻本地记忆：这次的/上次的教案、课件直接导出，不再追问 */
+      var wantPpt = /ppt|课件|幻灯片/i.test(text);
+      var kind = wantPpt ? 'ppt' : 'lesson';
+      var zxr = window.__ecZX || {};
+      var mem = zxr.recall ? zxr.recall(kind) : null;
+      if (!mem && kind === 'lesson' && zxr.recall) {
+        var alt = zxr.recall('ppt');
+        if (alt) { kind = 'ppt'; mem = alt; }
+      }
+      if (mem && zxr.exportFromMemory) {
+        setStreaming(true);
+        target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在导出记忆里的' + (kind === 'ppt' ? '课件' : '教案') + '…</p>';
+        zxr.exportFromMemory(kind).then(function () {
+          setStreaming(false);
+          finishBot(target, '### 已导出\n' +
+            '用本机记忆里那次生成的' + (kind === 'ppt' ? '课件' : '教案') +
+            (kind === 'lesson' ? '《' + (mem.chapter || '') + '》' : '《' + (mem.topic || '') + '》') +
+            '排成了 ' + (kind === 'ppt' ? 'PPTX' : 'PDF') + '，文件已开始下载。\n\n' +
+            '> 导出只排版不调模型，不会重新生成内容。');
+          state.messages.push({ role: 'assistant', content: '已用记忆里的' + (kind === 'ppt' ? '课件' : '教案') + '导出并下载' });
+          appendHistory(text, '已导出记忆里的' + (kind === 'ppt' ? '课件' : '教案'), 'chat-tool');
+        }, function (e) {
+          setStreaming(false);
+          finishBot(target, '### 导出失败\n' + ((e && e.message) || '网络异常') +
+            '\n\n记忆里的内容还在（' + ((zxr.memorySummary && zxr.memorySummary()) || '—') + '），后端恢复后再说一次「导出」即可。');
+        });
+        return;
+      }
       finishBot(target,
         '### 导出 PDF\n' +
-        '导出不会重新生成教案：点「导出 PDF」按钮即可把**当前/上一次**的教案排成 PDF 下载。\n\n' +
-        '- 入口一：应用中心 → 教学工具 → **教案生成**（生成后结果底部有「导出 PDF」）\n' +
-        '- 入口二：直接说「生成教案：章节名」，生成后同样出现导出按钮\n\n' +
-        '> 导出用的是后端 `POST /lesson-plan/export`，只排版不调模型，1 秒返回。');
-      state.messages.push({ role: 'assistant', content: '导出 PDF 请点「导出 PDF」按钮（不会重新生成教案）' });
-      appendHistory(text, '导出 PDF 请点「导出 PDF」按钮，导出不会重新生成教案。', 'chat-tool');
+        '本机记忆里还没有生成过教案，所以没有可导出的内容。\n\n' +
+        '- 先说「生成教案：章节名」（生成后我会记住这份教案）\n' +
+        '- 之后再说「导出PDF」就能直接导出，不用重复生成\n\n' +
+        '> 也可以在 应用中心 → 教学工具 → 教案生成 里生成，结果底部同样有「导出 PDF」。');
+      state.messages.push({ role: 'assistant', content: '还没有可导出的教案，请先生成教案' });
+      appendHistory(text, '还没有可导出的教案，请先生成教案。', 'chat-tool');
       return;
     }
     setStreaming(true);
@@ -7848,7 +7876,7 @@
 
     lesson: function (d) {
       st.lesson = d;
-      try { localStorage.setItem('educlaw.lastLesson', JSON.stringify(d)); } catch (e) {}
+      if (remember) remember('lesson', d);
       if (d.raw) {
         return metaChips(d, [d.chapter ? '章节 ' + d.chapter : '', '模型原文']) + preOf(d.raw);
       }
@@ -7874,6 +7902,7 @@
     },
 
     ppt: function (d) {
+      if (remember) remember('ppt', { topic: d.topic, slides: d.slides || [] });
       var url = d.url ? (base() + d.url) : '';
       return metaChips(d, [d.topic ? '主题 ' + d.topic : '', (d.slides || []).length + ' 页']) +
         (url ? '<div class="zx-actions"><a class="zx-btn primary" href="' + esc(url) + '" target="_blank" rel="noopener" download>下载 PPTX</a>' +
@@ -8400,6 +8429,41 @@
     });
   }
 
+  /* ---------- 本地记忆（长时）：上一次生成的教案 / PPT 存在浏览器里，刷新/换会话都还在 ---------- */
+  var MEM_KEY = 'educlaw.mem.';
+  function remember(kind, data) {
+    try { localStorage.setItem(MEM_KEY + kind, JSON.stringify({ at: Date.now(), data: data })); } catch (e) {}
+  }
+  function recall(kind) {
+    try {
+      var raw = localStorage.getItem(MEM_KEY + kind);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && o.data) ? o.data : null;
+    } catch (e) { return null; }
+  }
+  function memorySummary() {
+    var l = recall('lesson'), p = recall('ppt');
+    var parts = [];
+    if (l && l.chapter) parts.push('上次教案《' + l.chapter + '》' + (l.class_hours ? ' · ' + l.class_hours + ' 课时' : ''));
+    if (p && p.topic) parts.push('上次课件《' + p.topic + '》' + ((p.slides || []).length ? ' · ' + p.slides.length + ' 页' : ''));
+    return parts.join(' ｜ ');
+  }
+
+  /* 用记忆里的内容直接导出（后端只排版，不重新生成） */
+  function exportFromMemory(kind) {
+    var d = recall(kind);
+    if (!d) return Promise.reject(new Error('没有可导出的' + (kind === 'lesson' ? '教案' : 'PPT')));
+    if (kind === 'lesson') {
+      return api('/lesson-plan/export', {
+        chapter: d.chapter, class_hours: d.class_hours || 1,
+        objectives: d.objectives || {}, key_points: d.key_points || [], difficulties: d.difficulties || [],
+        process: d.process || [], exercises: d.exercises || [], homework: d.homework || [], references: d.references || []
+      }).then(function (r) { return downloadFromUrl(r.url, r.file_name); });
+    }
+    return api('/ppt/export', { topic: d.topic, slides: d.slides || [] })
+      .then(function (r) { return downloadFromUrl(r.url, r.file_name); });
+  }
   /* ---------- 统一意图路由 POST /agent/route：一句话交给后端识别并执行 ---------- */
   function routeAgent(text, chapter) {
     return api('/agent/route', {
@@ -8411,8 +8475,8 @@
   }
 
   var ROUTE_RENDER = {
-    lesson_plan: function (d) { st.lesson = d; try { localStorage.setItem('educlaw.lastLesson', JSON.stringify(d)); } catch (e) {} return R.lesson(d); },
-    ppt: function (d) { return R.ppt({ topic: d.topic, slides: d.slides || [], url: d.url, file_name: d.file_name }); },
+    lesson_plan: function (d) { st.lesson = d; remember('lesson', d); return R.lesson(d); },
+    ppt: function (d) { remember('ppt', { topic: d.topic, slides: d.slides || [] }); return R.ppt({ topic: d.topic, slides: d.slides || [], url: d.url, file_name: d.file_name }); },
     mindmap: function (d) {
       var tree = treeFromMermaid(d.mermaid || (d.result && d.result.mermaid) || '');
       if (tree && window.__ecMind) return '<div class="zx-mm">' + window.__ecMind.render(tree) + '</div>' +
@@ -8459,9 +8523,14 @@
       var intent = (r && r.intent) || 'chat';
       var result = (r && r.result) || {};
       if (intent === 'lesson_plan_export' || intent === 'ppt_export') {
+        var memKind = intent === 'ppt_export' ? 'ppt' : 'lesson';
         var url = result.url || '';
         var name = result.file_name || (intent === 'ppt_export' ? '课件.pptx' : '教案.pdf');
-        if (!url) return { html: '<p class="zx-warn">没有可导出的内容，请先生成。</p>', intent: intent };
+        if (!url) return exportFromMemory(memKind).then(function () {
+          return { html: '<p class="zx-ok">已用本机记忆里的那份' + (memKind === 'ppt' ? '课件' : '教案') + '导出并开始下载。</p>', intent: intent };
+        }, function () {
+          return { html: '<p class="zx-warn">没有可导出的内容，请先生成。</p>', intent: intent };
+        });
         return downloadFromUrl(url, name).then(function () {
           return { html: '<p class="zx-ok">已导出：' + esc(name) + '（文件已开始下载）</p>' +
             '<p class="zx-src-line">下载地址：' + esc(base() + url) + '</p>', intent: intent };
@@ -8579,6 +8648,7 @@
     openTool: openTool, api: api, tools: TOOLS,
     renderToolInto: runToolInto, bindToolActions: bindToolActions,
     routeAgent: routeAgent, runRoute: runRoute, downloadFromUrl: downloadFromUrl,
+    remember: remember, recall: recall, memorySummary: memorySummary, exportFromMemory: exportFromMemory,
     pushStageTask: pushStageTask, uploadMaterial: uploadMaterial, materialJob: materialJob,
     chat: chat, mindmap: mindmap, image: sendImage, reset: reset, health: health,
     enabled: enabled, setEngine: setEngine,
