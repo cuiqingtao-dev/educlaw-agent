@@ -4433,8 +4433,16 @@
         }
       }
       finishBot(target, out);
-      if (hit.id === 'lesson' && window.__ecFeature && window.__ecFeature.fixLesson) {
-        try { window.__ecFeature.fixLesson(target.mdEl, parseInt(String((hit.params || {}).periods || '1'), 10) || 1); } catch (e) {}
+      if (hit.id === 'lesson') {
+        var hrs = (window.__ecFeature && window.__ecFeature.hoursOf) ? window.__ecFeature.hoursOf((hit.params || {}).periods) : 1;
+        if (window.__ecFeature && window.__ecFeature.fixLesson) { try { window.__ecFeature.fixLesson(target.mdEl, hrs); } catch (e) {} }
+        /* 存档到「我的成果」，并同步给后端，做到换页面也看得到 */
+        if (window.__ecZX && typeof window.__ecZX.lessonFromMarkdown === 'function') {
+          try {
+            var plan = window.__ecZX.lessonFromMarkdown(out, (hit.params || {}).topic || '教案', hrs);
+            window.__ecZX.remember('lesson', plan);
+          } catch (e) {}
+        }
       }
       if (hit.id === 'ppt') {
         target.mdEl.insertAdjacentHTML('beforeend',
@@ -4811,6 +4819,9 @@
         }
 
         /* 我的成果：历次生成的教案 / 课件，可回看与单独导出 */
+        if (window.__ecZX && typeof window.__ecZX.syncWorks === 'function') {
+          window.__ecZX.syncWorks().then(function () { if (typeof openPanel === 'function' && document.getElementById('drawerBody')) { try { openPanel('apps'); } catch (e) {} } });
+        }
         var works = (window.__ecZX && typeof window.__ecZX.listWorks === 'function') ? window.__ecZX.listWorks() : [];
         var worksHtml = '<p class="pn-label">我的成果 · ' + works.length + ' 份</p>' +
           (works.length
@@ -8470,11 +8481,83 @@
     });
   }
 
+  /* 把聊天里生成的 Markdown 教案解析成结构化对象，便于存档与导出 PDF */
+  function lessonFromMarkdown(mdText, topic, hours) {
+    var box = document.createElement('div');
+    box.innerHTML = mdToHtml(mdText || '');
+    if (window.__ecNormLists) { try { window.__ecNormLists(box); } catch (e) {} }
+    var secs = {}, heads = [].slice.call(box.querySelectorAll('h1,h2,h3,h4'));
+    heads.forEach(function (hd, i) {
+      var name = String(hd.textContent || '').trim();
+      var end = heads[i + 1] || null;
+      var lis = [], cur = hd.nextElementSibling;
+      while (cur && cur !== end) {
+        [].forEach.call(cur.querySelectorAll ? cur.querySelectorAll('li') : [], function (li) {
+          lis.push(String(li.textContent || '').replace(/\s+/g, ' ').trim());
+        });
+        cur = cur.nextElementSibling;
+      }
+      secs[name] = lis;
+    });
+    function pick(kw) {
+      var keys = Object.keys(secs);
+      for (var i = 0; i < keys.length; i++) if (keys[i].indexOf(kw) >= 0) return secs[keys[i]] || [];
+      return [];
+    }
+    var obj = pick('教学目标'), kd = pick('重难点');
+    var objectives = { knowledge: [], ability: [], quality: [] };
+    obj.forEach(function (t) {
+      if (/素养|价值/.test(t)) objectives.quality.push(t);
+      else if (/能力|方法/.test(t)) objectives.ability.push(t);
+      else objectives.knowledge.push(t);
+    });
+    var process = (pick('教学过程') || []).map(function (t) {
+      var m = t.match(/(\d+)\s*分钟/);
+      var stage = t.replace(/（?\d+\s*分钟）?/, '').replace(/^[\s:：、.]+/, '').slice(0, 24) || '环节';
+      return { stage: stage, minutes: m ? Number(m[1]) : 0, content: t.slice(0, 200) };
+    });
+    return {
+      chapter: topic || '教案',
+      class_hours: hours || 1,
+      objectives: objectives,
+      key_points: kd.filter(function (t) { return /^重点/.test(t); }),
+      difficulties: kd.filter(function (t) { return /^难点/.test(t); }),
+      process: process,
+      exercises: pick('练习'),
+      homework: pick('作业'),
+      references: []
+    };
+  }
   /* ---------- 本地记忆（长时）：上一次生成的教案 / PPT 存在浏览器里，刷新/换会话都还在 ---------- */
   var MEM_KEY = 'educlaw.mem.';
   function remember(kind, data) {
     try { localStorage.setItem(MEM_KEY + kind, JSON.stringify({ at: Date.now(), data: data })); } catch (e) {}
     try { pushWork(kind, data); } catch (e) {}
+    /* 前后端同步：同一份成果同时写到服务器，换页面/换设备都还在 */
+    try {
+      if (window.EC && !window.EC.offline && typeof window.EC.post === 'function') {
+        var wt = kind === 'ppt' ? (data && data.topic) : (data && data.chapter);
+        if (wt) window.EC.post('/works', { kind: kind, title: String(wt).slice(0, 40), data: data });
+      }
+    } catch (e) {}
+  }
+
+  /* 从服务器拉回成果列表并入本地（服务器为准，同名覆盖） */
+  function syncWorks() {
+    if (!window.EC || window.EC.offline || typeof window.EC.get !== 'function') return Promise.resolve(listWorks());
+    return window.EC.get('/works').then(function (r) {
+      var items = (r && r.ok && r.data && r.data.items) || [];
+      if (!items.length) return listWorks();
+      var local = listWorks();
+      items.forEach(function (it) {
+        local = local.filter(function (w) { return !(w.kind === it.kind && w.title === it.title); });
+        var t = Date.parse(String(it.at || '').replace(' ', 'T') + 'Z');
+        local.push({ id: it.id, kind: it.kind, title: it.title, at: t || Date.now(), data: it.data || {} });
+      });
+      local.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      saveWorks(local.slice(0, 60));
+      return listWorks();
+    }, function () { return listWorks(); });
   }
 
   /* ---------- 我的成果：历次生成的教案 / 课件都留档，可回看、可单独导出 ---------- */
@@ -8501,6 +8584,7 @@
   }
   function deleteWork(id) {
     saveWorks(listWorks().filter(function (w) { return w.id !== id; }));
+    try { if (window.EC && !window.EC.offline && typeof window.EC.del === 'function') window.EC.del('/works?id=' + encodeURIComponent(id)); } catch (e) {}
   }
   function exportWork(id) {
     var w = listWorks().filter(function (x) { return x.id === id; })[0];
@@ -8731,7 +8815,7 @@
     renderToolInto: runToolInto, bindToolActions: bindToolActions,
     routeAgent: routeAgent, runRoute: runRoute, downloadFromUrl: downloadFromUrl,
     remember: remember, recall: recall, memorySummary: memorySummary, exportFromMemory: exportFromMemory,
-    listWorks: listWorks, deleteWork: deleteWork, exportWork: exportWork,
+    listWorks: listWorks, deleteWork: deleteWork, exportWork: exportWork, lessonFromMarkdown: lessonFromMarkdown, syncWorks: syncWorks,
     pushStageTask: pushStageTask, uploadMaterial: uploadMaterial, materialJob: materialJob,
     chat: chat, mindmap: mindmap, image: sendImage, reset: reset, health: health,
     enabled: enabled, setEngine: setEngine,

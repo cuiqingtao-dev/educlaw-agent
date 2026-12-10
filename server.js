@@ -257,6 +257,17 @@ db.exec(`
     updated_at TEXT NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_task_file ON task_configs (user_phone, file_id);
+
+  /* 我的成果：教案 / 课件统一存服务器，换页面、换设备都能看到 */
+  CREATE TABLE IF NOT EXISTS works (
+    id         TEXT PRIMARY KEY,
+    user_phone TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    title      TEXT,
+    payload    TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_works_user ON works (user_phone);
 `);
 
 /* ============================== 工具 ============================== */
@@ -1630,6 +1641,45 @@ function apiAnalytics(req, res) {
   });
 }
 
+/* ============================== 我的成果（跨页面 / 跨设备） ============================== */
+function apiWorks(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const rows = db.prepare('SELECT id, kind, title, payload, created_at FROM works WHERE user_phone = ? ORDER BY created_at DESC LIMIT 60').all(phone);
+  return sendJSON(res, 200, {
+    ok: true,
+    items: rows.map((r) => ({
+      id: r.id, kind: r.kind, title: r.title, at: r.created_at,
+      data: (() => { try { return JSON.parse(r.payload || '{}'); } catch (e) { return {}; } })()
+    }))
+  });
+}
+
+async function apiWorkSave(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const body = await readJSON(req);
+  const kind = String(body.kind || '').trim();
+  const title = String(body.title || '').trim().slice(0, 60);
+  if (!kind || !title) return fail(res, 400, 'BAD_WORK', '缺少类型或标题');
+  const id = String(body.id || ('w_' + crypto.randomBytes(6).toString('hex')));
+  const ts = nowISO();
+  db.prepare('DELETE FROM works WHERE user_phone = ? AND kind = ? AND title = ?').run(phone, kind, title);
+  db.prepare('INSERT INTO works (id,user_phone,kind,title,payload,created_at) VALUES (?,?,?,?,?,?)')
+    .run(id, phone, kind, title, JSON.stringify(body.data || {}), ts);
+  return sendJSON(res, 200, { ok: true, id, at: ts });
+}
+
+function apiWorkDelete(req, res) {
+  const phone = currentPhone(req);
+  if (!phone) return fail(res, 401, 'NO_SESSION', '请先登录');
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const id = String(url.searchParams.get('id') || '');
+  if (!id) return fail(res, 400, 'BAD_ID', '缺少 id');
+  const r = db.prepare('DELETE FROM works WHERE id = ? AND user_phone = ?').run(id, phone);
+  return sendJSON(res, 200, { ok: true, deleted: r.changes });
+}
+
 /* ============================== 三段式任务（预习 / 课中 / 课后） ============================== */
 const TRI_KEYS = ['pre', 'in', 'post'];
 const TRI_TITLES = { pre: '预习', in: '课中', post: '课后' };
@@ -1875,6 +1925,9 @@ async function apiGetPpt(req, res) {
   'DELETE /api/classes': apiDeleteClass,
   'GET /api/analytics': apiAnalytics,
   'POST /api/analytics/build': apiAnalyticsBuild,
+  'GET /api/works': apiWorks,
+  'POST /api/works': apiWorkSave,
+  'DELETE /api/works': apiWorkDelete,
   'GET /api/tasks': apiTasks,
   'POST /api/tasks': apiTasksSave,
   'POST /api/tasks/draft': apiTasksDraft,
