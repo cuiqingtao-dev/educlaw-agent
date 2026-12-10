@@ -4289,7 +4289,7 @@
     { k: 'feat', id: 'lesson', re: /(教案|教学设计|备课)/ },
     { k: 'feat', id: 'ppt', re: /(ppt|课件|幻灯片|演示文稿)/i },
     { k: 'zx', id: 'mindmap', label: '导图生成', pk: 'topic', re: /(思维导图|导图|脑图|mindmap)/i },
-    { k: 'zx', id: 'quiz', label: '随堂自测', pk: 'topic', re: /(随堂自测|自测|小测|出题|考考我)/ },
+    { k: 'zx', id: 'quiz', label: '随堂自测', pk: 'topic', re: /(随堂自测|自测|小测|出题|考考我|练习\d*题|\d+\s*道\s*题|\d+\s*道)/ },
     { k: 'zx', id: 'prereq', label: '前置知识检测', pk: 'chapter', re: /(前置知识|前置检测|先修检测)/ },
     { k: 'zx', id: 'preview_card', label: '课前预习卡', pk: 'chapter', re: /(预习卡|预习卡片)/ },
     { k: 'zx', id: 'compare', label: '概念对比', pk: 'concepts', re: /(概念对比|对比一下|比较一下|对比表)/ },
@@ -4482,8 +4482,34 @@
   }
 
   /* 把意图执行结果写进聊天（气泡样式与普通回答一致） */
+  var routeOff = false;
   function runIntent(hit, text) {
     var target = addMsg('bot');
+    /* 统一意图路由：交给后端 POST /agent/route 识别并执行；后端不通时回退本地工具 */
+    if (!routeOff && (hit.k === 'zx' || hit.k === 'export') && window.__ecZX && typeof window.__ecZX.runRoute === 'function') {
+      setStreaming(true);
+      target.mdEl.innerHTML = '<p class="zx-wait"><span class="zx-spin"></span>正在识别意图并执行…<em>0s</em></p>';
+      var rt0 = Date.now();
+      var rtick = setInterval(function () { var em = target.mdEl.querySelector('em'); if (em) em.textContent = Math.round((Date.now() - rt0) / 1000) + 's'; }, 400);
+      window.__ecZX.runRoute(text).then(function (r) {
+        clearInterval(rtick);
+        setStreaming(false);
+        target.mdEl.innerHTML = (r && r.html) || '<p class="fx-empty">没有返回内容</p>';
+        if (window.__ecNormLists) { try { window.__ecNormLists(target.mdEl); } catch (e) {} }
+        if (window.__ecZX.bindToolActions) window.__ecZX.bindToolActions(target.mdEl);
+        target.el.dataset.content = (target.mdEl.innerText || '').trim();
+        state.messages.push({ role: 'assistant', content: target.el.dataset.content.slice(0, 4000) });
+        appendHistory(text, target.el.dataset.content || '（工具结果见对话）', 'chat-tool');
+        if (taskPanel) fillTaskList();
+      }, function () {
+        clearInterval(rtick);
+        setStreaming(false);
+        routeOff = true;                       /* 后端路由不可用，本次会话改走本地工具 */
+        try { target.el.remove(); } catch (e) {}
+        runIntent(hit, text);
+      });
+      return;
+    }
     if (hit.k === 'export') {
       /* 只提示点按钮，不重新生成教案 */
       finishBot(target,
@@ -8374,6 +8400,79 @@
     });
   }
 
+  /* ---------- 统一意图路由 POST /agent/route：一句话交给后端识别并执行 ---------- */
+  function routeAgent(text, chapter) {
+    return api('/agent/route', {
+      text: String(text || ''),
+      session_id: session(),
+      mode: zxMode(),
+      chapter: String(chapter || '')
+    });
+  }
+
+  var ROUTE_RENDER = {
+    lesson_plan: function (d) { st.lesson = d; try { localStorage.setItem('educlaw.lastLesson', JSON.stringify(d)); } catch (e) {} return R.lesson(d); },
+    ppt: function (d) { return R.ppt({ topic: d.topic, slides: d.slides || [], url: d.url, file_name: d.file_name }); },
+    mindmap: function (d) {
+      var tree = treeFromMermaid(d.mermaid || (d.result && d.result.mermaid) || '');
+      if (tree && window.__ecMind) return '<div class="zx-mm">' + window.__ecMind.render(tree) + '</div>' +
+        '<details class="zx-src"><summary>查看 Mermaid 源码</summary><pre>' + esc(d.mermaid || '') + '</pre></details>';
+      return '<pre class="zx-pre">' + esc(d.mermaid || '') + '</pre>';
+    },
+    preview_card: function (d) { return R.cards(d); },
+    prerequisite_check: function (d) { return R.quiz(d); },
+    quiz: function (d) { return R.quiz(d); },
+    compare: function (d) { return R.compare(d); },
+    algorithm_steps: function (d) { return R.steps(d); },
+    wrong_review: function (d) { return R.wrong(d); },
+    mnemonic: function (d) { return R.mnemonic(d); },
+    study_plan: function (d) { return R.plan(d); },
+    exam_focus: function (d) { return R.focus(d); },
+    homework_coach: function (d) { return R.coach(d); },
+    chat: function (d) { return md(d.answer || d.text || ''); }
+  };
+
+  /* 把后端返回的 url 转换成真正落到本机的下载 */
+  function downloadFromUrl(url, name) {
+    return fetch(base() + url, { headers: { 'ngrok-skip-browser-warning': 'true' } }).then(function (res) {
+      if (!res.ok) throw new Error('下载失败：HTTP ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      var objUrl = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = objUrl;
+      a.download = name || '导出文件';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1500);
+      say('已开始下载：' + (name || '导出文件'));
+    });
+  }
+
+  /* 执行一次统一路由：返回 {html, intent} */
+  function runRoute(text, chapter) {
+    return routeAgent(text, chapter).then(function (r) {
+      if (r && r.need_clarify) {
+        return { html: '<p class="zx-warn">' + esc(r.clarify_question || '还需要一点信息才能继续。') + '</p>', intent: r.intent };
+      }
+      var intent = (r && r.intent) || 'chat';
+      var result = (r && r.result) || {};
+      if (intent === 'lesson_plan_export' || intent === 'ppt_export') {
+        var url = result.url || '';
+        var name = result.file_name || (intent === 'ppt_export' ? '课件.pptx' : '教案.pdf');
+        if (!url) return { html: '<p class="zx-warn">没有可导出的内容，请先生成。</p>', intent: intent };
+        return downloadFromUrl(url, name).then(function () {
+          return { html: '<p class="zx-ok">已导出：' + esc(name) + '（文件已开始下载）</p>' +
+            '<p class="zx-src-line">下载地址：' + esc(base() + url) + '</p>', intent: intent };
+        });
+      }
+      var fn = ROUTE_RENDER[intent] || ROUTE_RENDER.chat;
+      var html = '';
+      try { html = fn(result) || ''; } catch (e) { html = '<p class="fx-empty fx-err">结果渲染失败：' + esc(e.message) + '</p>'; }
+      return { html: html, intent: intent };
+    });
+  }
   /* ---------- 主对话复用：把工具结果渲染进任意容器（聊天气泡） ---------- */
   function scopeOf(el) {
     if (!el.__zxScope) {
@@ -8479,6 +8578,7 @@
     open: open, close: closeOv,
     openTool: openTool, api: api, tools: TOOLS,
     renderToolInto: runToolInto, bindToolActions: bindToolActions,
+    routeAgent: routeAgent, runRoute: runRoute, downloadFromUrl: downloadFromUrl,
     pushStageTask: pushStageTask, uploadMaterial: uploadMaterial, materialJob: materialJob,
     chat: chat, mindmap: mindmap, image: sendImage, reset: reset, health: health,
     enabled: enabled, setEngine: setEngine,
