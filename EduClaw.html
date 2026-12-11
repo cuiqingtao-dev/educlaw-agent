@@ -4819,8 +4819,13 @@
         }
 
         /* 我的成果：历次生成的教案 / 课件，可回看与单独导出 */
-        if (window.__ecZX && typeof window.__ecZX.syncWorks === 'function') {
-          window.__ecZX.syncWorks().then(function () { if (typeof openPanel === 'function' && document.getElementById('drawerBody')) { try { openPanel('apps'); } catch (e) {} } });
+        /* 每个页面只同步一次；完成后仅在「仍停在应用中心」时刷新一次，避免反复重绘把别的面板顶回去 */
+        if (window.__ecZX && typeof window.__ecZX.syncWorks === 'function' && !window.__ecWorksSynced) {
+          window.__ecWorksSynced = true;
+          window.__ecZX.syncWorks().then(function () {
+            var act = document.querySelector('.rail-btn.active[data-panel="apps"]');
+            if (act) { try { openPanel('apps'); } catch (e) {} }
+          });
         }
         var works = (window.__ecZX && typeof window.__ecZX.listWorks === 'function') ? window.__ecZX.listWorks() : [];
         var worksHtml = '<p class="pn-label">我的成果 · ' + works.length + ' 份</p>' +
