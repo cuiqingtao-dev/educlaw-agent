@@ -711,9 +711,30 @@ function ensureConversation(convId, userPhone, firstUserText) {
   const row = db.prepare('SELECT id FROM conversations WHERE id = ?').get(id);
   if (!row) {
     db.prepare('INSERT INTO conversations (id, user_phone, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run(id, userPhone || null, String(firstUserText || '新会话').slice(0, 40), nowISO(), nowISO());
+      .run(id, userPhone || null, niceTitle(firstUserText), nowISO(), nowISO());
   }
   return id;
+}
+
+/* 功能工作台会把内部提示词当第一条消息发过来，不能拿它当历史标题 */
+function niceTitle(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '新会话';
+  const isPrompt = /^(你是|请你|请为|请根据|请以|请生成|请设计|帮我生成一份)/.test(t) ||
+    /输出要求（严格遵守）|格式要求|只输出 JSON|不要任何开场白/.test(t);
+  if (isPrompt) {
+    /* 优先取书名号里的课题（《矩阵分解》），其次才取「」里的内容（课型等） */
+    const m1 = t.match(/《([^》]{1,20})》/);
+    const m2 = t.match(/「([^」]{1,20})」/);
+    const m = [m1, m2].filter(Boolean)[0] || null;
+    if (m) return '生成任务 · ' + m[1];
+    if (/教案|教学设计/.test(t)) return '生成任务 · 教案';
+    if (/PPT|课件|幻灯片/i.test(t)) return '生成任务 · 课件';
+    if (/思维导图|导图|脑图/.test(t)) return '生成任务 · 导图';
+    if (/练习|习题|出题/.test(t)) return '生成任务 · 练习';
+    return '生成任务';
+  }
+  return t.slice(0, 40);
 }
 
 function saveMessage(convId, role, content, mode) {
